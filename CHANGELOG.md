@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.0](https://github.com/Einlanzerous/cook_book/compare/v2.6.1...v2.7.0) (2026-11-29)
+
+
+### Features
+
+* **api:** serve the health contract on /healthz (SATL-119) ([#36](https://github.com/Einlanzerous/cook_book/issues/36)) ([b803742](https://github.com/Einlanzerous/cook_book/commit/b80374219ab5a849bfd0bbc5bcc37117da07c648))
+
 ## [2.6.1](https://github.com/Einlanzerous/cook_book/compare/v2.6.0...v2.6.1) (2026-11-23)
 
 
