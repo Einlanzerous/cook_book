@@ -17,15 +17,23 @@
  * `process.env.APP_VERSION || 'dev'` would catch that, but `??` would not — and
  * either way the rule is worth stating once, here, rather than being re-derived
  * at each call site.
+ *
+ * The same goes for a value that is set but is not an identity (`latest`, a `v`
+ * prefix, an abbreviated commit): it is treated as absent, never repaired.
  */
 
 /** What a process reports when it was not built by a release. */
 export const DEV_VERSION = 'dev';
 
-/** Trim, then treat blank and whitespace-only as absent. */
-function present(value) {
+// semver.org's grammar: no `v` prefix, no leading zeros.
+const SEMVER =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$/;
+const FULL_SHA = /^[0-9a-f]{40}$/;
+
+/** The trimmed value if it has the expected form, else undefined. */
+function matching(value, form) {
   const trimmed = typeof value === 'string' ? value.trim() : '';
-  return trimmed === '' ? undefined : trimmed;
+  return form.test(trimmed) ? trimmed : undefined;
 }
 
 /**
@@ -45,7 +53,7 @@ function present(value) {
  */
 export function resolveBuildIdentity(env = process.env) {
   return {
-    version: present(env.APP_VERSION) ?? DEV_VERSION,
-    sha: present(env.GIT_SHA) ?? null,
+    version: matching(env.APP_VERSION, SEMVER) ?? DEV_VERSION,
+    sha: matching(env.GIT_SHA, FULL_SHA) ?? null,
   };
 }

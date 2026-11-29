@@ -66,7 +66,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          # Build identity for /api/health (SERV-128) — see Dockerfile.
+          # Build identity for /healthz and /api/health (SERV-128) — see Dockerfile.
           #
           # This job only runs when release-please actually cut a release, so
           # unlike a tag-triggered publish workflow there is no main-build path

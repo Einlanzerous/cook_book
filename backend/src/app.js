@@ -14,6 +14,7 @@ import { createWriteGuard } from './middleware/writeGuard.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { queryShapeGuard } from './middleware/readLimits.js';
 import { resolveBuildIdentity } from './buildIdentity.js';
+import { createHealthzHandler } from './health.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -40,10 +41,13 @@ export function createApiRegistry() {
  * a scratch-database client); src/index.js is the process entry that owns
  * the real PrismaClient, the port and shutdown.
  *
+ * `migrations` is what readMigrations() found at boot; `null` (unread) is the
+ * default so an app built without it never claims a count.
+ *
  * `jsonParser` is injectable only so a test can prove the write guard rejects
  * a request before any body is parsed.
  */
-export function createApp({ prisma, config, verifyAccess, jsonParser = express.json(), log = console.log, mcpStatus = async () => ({ enabled: false }) }) {
+export function createApp({ prisma, config, verifyAccess, jsonParser = express.json(), log = console.log, mcpStatus = async () => ({ enabled: false }), migrations = null }) {
   const app = express();
 
   // No cors(): the SPA is same-origin, so no Access-Control-Allow-Origin is
@@ -57,6 +61,10 @@ export function createApp({ prisma, config, verifyAccess, jsonParser = express.j
   app.get('/robots.txt', (req, res) => {
     res.type('text/plain').send('User-agent: *\nDisallow: /\n');
   });
+  // The estate health contract. Ahead of the body parser, so nothing a caller
+  // sends can change the answer, and of the SPA catch-all, which would serve
+  // index.html here.
+  app.get('/healthz', createHealthzHandler({ prisma, migrations }));
 
   // Make prisma available to routes and the guard.
   app.use((req, res, next) => {
@@ -104,18 +112,9 @@ export function createApp({ prisma, config, verifyAccess, jsonParser = express.j
   mountApi('/mcp', mcpRouter);
   app.use('/api', apiRouter);
 
-  // Health check, and since SERV-128 also the build-identity contract that
-  // Switchyard's delivery reconciler polls to record what is actually running
-  // (SWY-192). Without `version` + `sha` this service probes as `no_version`:
-  // reachable and speaking, but unable to say WHICH build is speaking, so no
-  // deploy of cook_book could ever be corroborated on the delivery matrix.
-  //
-  // The ledger points at THIS path rather than the estate-default `/healthz`,
-  // deliberately. The `app.get('*')` catch-all below serves index.html for any
-  // unmatched route, so `/healthz` answers 200 with a page of HTML — which the
-  // reconciler classifies as `unreachable` ("something in front of the service
-  // replied"), painting a healthy service red. Registering with
-  // `health_path=/api/health` is what avoids that.
+  // Liveness plus build identity (SERV-128, SWY-192), without touching the
+  // database: the Connect screen, CI's boot check and the rollback script read
+  // it. /healthz above is the one that answers 503 when the database is gone.
   //
   // Resolved per request rather than once at boot so the value cannot be captured
   // before the environment is fully populated; it is two env reads.
