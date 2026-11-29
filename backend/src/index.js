@@ -5,6 +5,7 @@ import { buildJwks, buildVerifier, buildGatewayVerifier } from './boot.js';
 import { startMcp } from './mcp/http.js';
 import { createMcpStatus } from './mcp/status.js';
 import { warnUnboundOwners } from './services/identity.js';
+import { readMigrations } from './health.js';
 
 // Fail closed: a missing or unsafe auth configuration stops the process here,
 // before it listens. There is no mode in which writes are open.
@@ -19,7 +20,10 @@ const PORT = process.env.PORT || 3000;
 // Set once startMcp returns; null while it is off or has not bound yet.
 let mcp = null;
 const mcpStatus = createMcpStatus({ getListener: () => mcp });
-const app = createApp({ prisma, config, verifyAccess, mcpStatus });
+// Once, after the entrypoint's `migrate deploy`, and held so /healthz can still
+// report it when the database is gone.
+const migrations = await readMigrations(prisma);
+const app = createApp({ prisma, config, verifyAccess, mcpStatus, migrations });
 
 // Start server
 app.listen(PORT, () => {

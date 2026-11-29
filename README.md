@@ -142,6 +142,8 @@ The app will be available at http://localhost:5173
 | GET | /api/me | Who is signed in: `{ contributor: {id, name} \| null, signInAvailable }` |
 | GET | /auth/sso?next= | Verify the Cloudflare Access assertion and start a session |
 | POST | /auth/logout | End the session (idempotent) |
+| GET | /healthz | Health contract: `{ status, version, sha, started_at, migrations }`; 503 with the same shape when the database does not answer |
+| GET | /api/health | Liveness and build identity; does not touch the database |
 
 Every write answers `401` without a session. Reads are public.
 
