@@ -6,7 +6,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import http from 'node:http';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { createMcpStatus, readToolCount } from '../src/mcp/status.js';
+import { createMcpStatus, readToolCount, bundleToolCounts } from '../src/mcp/status.js';
 import { TOOL_DEFS } from '../src/mcp/server.js';
 import { createAuthKit } from './helpers/auth.js';
 
@@ -33,13 +33,20 @@ describe('GET /api/mcp/status', () => {
     expect(expected).toBeLessThan(Object.keys(TOOL_DEFS).length);
   });
 
+  it('splits the tools into the read and write bundles, covering every tool once', () => {
+    const { read, write } = bundleToolCounts();
+    expect(read).toBe(readToolCount());
+    expect(write).toBe(Object.values(TOOL_DEFS).filter((d) => d.annotations.readOnlyHint === false).length);
+    expect(read + write).toBe(Object.keys(TOOL_DEFS).length);
+  });
+
   it('enabled: the listener answers /healthz, so it reports enabled with the read tool count', async () => {
     const s = await listen((req, res) => res.end(JSON.stringify({ status: 'ok' })));
     servers.push(s);
     const app = await mk(createMcpStatus({ getListener: () => ({ port: s.address().port }) }));
     const res = await request(app).get('/api/mcp/status');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ enabled: true, tools: readToolCount() });
+    expect(res.body).toEqual({ enabled: true, tools: 4, bundles: { read: 4, write: 1 } });
     expect(res.headers['cache-control']).toBe('no-store');
   });
 

@@ -6,6 +6,12 @@ describe('connect configs', () => {
   it('points at the heitan read bundle', () => {
     expect(url).toBe('https://heitan.zerogravity.industries/mcp/commonplace.read')
   })
+  it('offers read and file through both bundles, read first', () => {
+    expect(BUNDLES.map((b) => bundleUrl(b))).toEqual([
+      'https://heitan.zerogravity.industries/mcp/commonplace.read',
+      'https://heitan.zerogravity.industries/mcp/commonplace.read+commonplace.write',
+    ])
+  })
   it('builds the three client configs from the URL', () => {
     const [claude, desktop, code] = clientConfigs(url)
     expect(claude.text).toBe(url)
