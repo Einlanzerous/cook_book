@@ -102,13 +102,13 @@ export function createApp({ prisma, config, verifyAccess, jsonParser = express.j
   mountApi('/contributors', contributorsRouter);
   mountApi('/me', createMeRouter({ config }));
   mountApi('/photos', createPhotosRouter({ photos }));
-  // Connect screen (COOK-15): public read, no input, reveals a boolean and a count.
+  // Connect screen (COOK-15): public read, no input, reveals a boolean and tool counts.
   const mcpRouter = express.Router();
   mcpRouter.get('/status', async (req, res, next) => {
     try {
       res.set('Cache-Control', 'no-store');
       const s = await mcpStatus();
-      res.json(s.enabled ? { enabled: true, tools: s.tools } : { enabled: false });
+      res.json(s.enabled ? { enabled: true, tools: s.tools, bundles: s.bundles } : { enabled: false });
     } catch (err) {
       next(err);
     }

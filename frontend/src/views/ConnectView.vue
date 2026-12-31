@@ -5,11 +5,11 @@ import { ref, computed, onBeforeUnmount } from 'vue'
 import { healthApi, mcpApi } from '../services/api'
 import { BUNDLES, bundleUrl, clientConfigs } from '../utils/connect'
 
-const bundle = BUNDLES[0]
-const serverUrl = bundleUrl(bundle)
-const clients = clientConfigs(serverUrl)
-const client = ref(clients[0].id)
-const active = computed(() => clients.find((c) => c.id === client.value))
+const bundles = BUNDLES.map((b) => ({ ...b, url: bundleUrl(b) }))
+const bundle = ref(bundles[0].id)
+const clients = computed(() => clientConfigs(bundles.find((b) => b.id === bundle.value).url))
+const client = ref(clients.value[0].id)
+const active = computed(() => clients.value.find((c) => c.id === client.value))
 
 const copied = ref('')
 let timer
@@ -57,7 +57,10 @@ const facts = computed(() => {
     { k: 'Version', v: h.version },
     { k: 'Build', v: h.sha ? String(h.sha).slice(0, 7) : null },
   ]
-  if (state.value === 'running') rows.push({ k: 'Tools', v: `${mcp.value.tools} available` })
+  if (state.value === 'running') {
+    rows.push({ k: 'Read tools', v: `${mcp.value.bundles?.read ?? mcp.value.tools} available` })
+    if (mcp.value.bundles) rows.push({ k: 'Write tools', v: `${mcp.value.bundles.write} available` })
+  }
   return rows.map((r) => ({ ...r, v: r.v || '—' }))
 })
 </script>
@@ -68,21 +71,23 @@ const facts = computed(() => {
       <p class="eyebrow">Connect · MCP</p>
       <h1 class="font-serif text-[clamp(38px,5vw,52px)] font-normal leading-[1.05] tracking-[-0.02em]">Let your agent cook from the book.</h1>
       <p class="text-[17px] leading-relaxed text-ink-soft">
-        Add Commonplace as an MCP server and your assistant can search recipes and read them,
-        with the source attached.
+        Add Commonplace as an MCP server and your assistant can search recipes, read them,
+        and file new ones under your name — with the source attached.
       </p>
-      <div class="mt-3 flex flex-col gap-1.5">
-        <span class="eyebrow">Server URL</span>
+      <div v-for="b in bundles" :key="b.id" class="mt-3 flex flex-col gap-1.5" :data-testid="b.id">
+        <span class="eyebrow">Server URL · {{ b.label }}</span>
         <div class="flex items-center justify-between gap-3 border-b border-rule-strong py-2.5">
-          <span class="break-all font-mono text-sm" data-testid="server-url">{{ serverUrl }}</span>
-          <button type="button" class="whitespace-nowrap text-[13px] text-fir" @click="copy('url', serverUrl)">
-            {{ copied === 'url' ? 'Copied' : 'Copy' }}
+          <span class="break-all font-mono text-sm" data-testid="server-url">{{ b.url }}</span>
+          <button type="button" class="whitespace-nowrap text-[13px] text-fir" :aria-label="`Copy the ${b.label} URL`" @click="copy(b.id, b.url)">
+            {{ copied === b.id ? 'Copied' : 'Copy' }}
           </button>
         </div>
-        <span class="text-[13px] text-faint">
-          {{ bundle.label }} bundle: {{ bundle.note }} Sign in with your Cloudflare Access account when asked.
-        </span>
+        <span class="text-[13px] text-faint">{{ b.note }}</span>
       </div>
+      <p class="text-[13px] text-faint">
+        Sign in with your Cloudflare Access account when your client asks. To file recipes, first
+        <a href="/auth/sso?next=%2Fconnect" class="text-fir underline">sign in here</a> once, so there is a name to file them under.
+      </p>
     </div>
 
     <div class="flex min-w-0 flex-col gap-8">
@@ -97,6 +102,16 @@ const facts = computed(() => {
             :class="['-mb-px border-b-2 pb-3', client === c.id ? 'border-fir text-ink' : 'border-transparent text-muted']"
             @click="client = c.id"
           >{{ c.label }}</button>
+        </div>
+        <div role="group" aria-label="What the agent may do" class="mt-3.5 inline-flex overflow-hidden rounded border border-rule-strong text-[13px]">
+          <button
+            v-for="b in bundles"
+            :key="b.id"
+            type="button"
+            :aria-pressed="bundle === b.id"
+            :class="['px-3 py-[5px] focus-visible:-outline-offset-2', bundle === b.id ? 'bg-fir text-page' : 'text-muted']"
+            @click="bundle = b.id"
+          >{{ b.label }}</button>
         </div>
         <div class="flex items-center justify-between gap-3 pt-3.5 pb-2.5 text-[13px] text-muted">
           <span class="font-mono">{{ active.where }}</span>

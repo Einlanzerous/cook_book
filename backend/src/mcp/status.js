@@ -1,6 +1,6 @@
 /**
  * Connect screen status (COOK-15): is the MCP listener running, and how many
- * tools does the read bundle expose. Probed server side, because the browser
+ * tools does each gateway bundle expose. Probed server side, because the browser
  * cannot reach the internal listener. It proves the Commonplace MCP server is
  * up; it says nothing about heitan or Cloudflare Access.
  */
@@ -12,9 +12,17 @@ const PROBE_TIMEOUT_MS = 1500;
 export const readToolCount = () =>
   Object.values(TOOL_DEFS).filter((d) => d.annotations?.readOnlyHint === true).length;
 
+/** Tools per bundle (COOK-63): everything not marked read-only is commonplace.write. */
+export const bundleToolCounts = () => {
+  const read = readToolCount();
+  return { read, write: Object.keys(TOOL_DEFS).length - read };
+};
+
 /**
+ * `tools` stays the read count, which is what clients of COOK-15's shape read.
+ *
  * @param {{ getListener: () => ({ port: number } | null | undefined), timeoutMs?: number, fetchImpl?: typeof fetch }} deps
- * @returns {() => Promise<{ enabled: boolean, tools?: number }>} never throws
+ * @returns {() => Promise<{ enabled: boolean, tools?: number, bundles?: { read: number, write: number } }>} never throws
  */
 export function createMcpStatus({ getListener, timeoutMs = PROBE_TIMEOUT_MS, fetchImpl = fetch }) {
   return async () => {
@@ -25,7 +33,7 @@ export function createMcpStatus({ getListener, timeoutMs = PROBE_TIMEOUT_MS, fet
         signal: AbortSignal.timeout(timeoutMs)
       });
       if (!res.ok) return { enabled: false };
-      return { enabled: true, tools: readToolCount() };
+      return { enabled: true, tools: readToolCount(), bundles: bundleToolCounts() };
     } catch {
       return { enabled: false };
     }

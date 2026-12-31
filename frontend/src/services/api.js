@@ -110,8 +110,8 @@ export const healthApi = {
   }
 }
 
-// Is the MCP listener running, and how many read tools it offers (COOK-15).
-// Resolves to { enabled: false } or { enabled: true, tools }.
+// Is the MCP listener running, and how many tools each bundle offers (COOK-15, COOK-63).
+// Resolves to { enabled: false } or { enabled: true, tools, bundles: { read, write } }.
 export const mcpApi = {
   status() {
     return api.get('/mcp/status')

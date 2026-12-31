@@ -45,23 +45,35 @@ describe('Connect screen', () => {
     expect(hrefs.filter((h) => /\/(create|edit)\b/.test(h || ''))).toEqual([])
   })
 
-  it('shows the gateway URL and switches client configs', async () => {
+  it('shows both bundle URLs, and the config follows the chosen client and bundle', async () => {
     const wrapper = await load()
-    expect(wrapper.get('[data-testid=server-url]').text()).toBe('https://heitan.zerogravity.industries/mcp/commonplace.read')
+    const read = 'https://heitan.zerogravity.industries/mcp/commonplace.read'
+    const both = `${read}+commonplace.write`
+    expect(wrapper.findAll('[data-testid=server-url]').map((e) => e.text())).toEqual([read, both])
+    const config = () => wrapper.get('[data-testid=config]').text()
     await wrapper.findAll('[role=tab]')[2].trigger('click')
-    expect(wrapper.get('[data-testid=config]').text()).toContain('claude mcp add --transport http commonplace https://heitan')
+    expect(config()).toBe(`claude mcp add --transport http commonplace ${read}`)
+    await wrapper.findAll('button').find((b) => b.text() === 'Read and file').trigger('click')
+    expect(config()).toBe(`claude mcp add --transport http commonplace ${both}`)
+  })
+
+  it('says that filing needs a sign-in on the web first', async () => {
+    const wrapper = await load()
+    expect(wrapper.text()).toContain('file new ones under your name')
+    expect(wrapper.findAll('a').map((a) => a.attributes('href'))).toEqual(['/auth/sso?next=%2Fconnect'])
   })
 
   const HEALTH = { data: { status: 'ok', version: '2.4.1', sha: '1a195d1abcdef' } }
 
   it('running: shows the app build and the live tool count, and claims nothing about heitan', async () => {
     healthApi.get.mockResolvedValue(HEALTH)
-    mcpApi.status.mockResolvedValue({ data: { enabled: true, tools: 4 } })
+    mcpApi.status.mockResolvedValue({ data: { enabled: true, tools: 4, bundles: { read: 4, write: 1 } } })
     const wrapper = await load()
     expect(wrapper.text()).toContain('Not tested yet')
     await runTest(wrapper)
     expect(wrapper.text()).toContain('Commonplace MCP server is running')
-    expect(wrapper.text()).toContain('4 available')
+    expect(wrapper.text()).toMatch(/Read tools\s*4 available/)
+    expect(wrapper.text()).toMatch(/Write tools\s*1 available/)
     expect(wrapper.text()).toContain('2.4.1')
     expect(wrapper.text()).toContain('1a195d1')
     expect(wrapper.text()).not.toMatch(/Connected/)

@@ -4,12 +4,17 @@
 // open owner decision, so they live in this one table.
 export const GATEWAY_ORIGIN = 'https://heitan.zerogravity.industries'
 
-export const BUNDLES = [{ id: 'commonplace.read', label: 'Read', note: 'Search and read recipes.' }]
+// `path` is what follows /mcp/. The read bundle comes first in the combined URL, so
+// heitan keeps the read tools under its read retry policy.
+export const BUNDLES = [
+  { id: 'commonplace.read', label: 'Read', path: 'commonplace.read', note: 'Search and read recipes.' },
+  { id: 'commonplace.write', label: 'Read and file', path: 'commonplace.read+commonplace.write', note: 'Search, read, and file new recipes under your name.' },
+]
 
 export const SERVER_NAME = 'commonplace'
 
 export function bundleUrl(bundle, origin = GATEWAY_ORIGIN) {
-  return `${origin}/mcp/${bundle.id}`
+  return `${origin}/mcp/${bundle.path}`
 }
 
 /** The tabs on the screen. Each has where the text goes and the text to copy. */
