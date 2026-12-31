@@ -412,3 +412,32 @@ claude mcp add --transport http commonplace http://localhost:4002/mcp
 **Measurement.** `node backend/src/mcp/stdio.js` serves `tools/list` only, with
 no Prisma and no `DATABASE_URL`; heitan's `measure-bundles` and construct-server's
 `mcp-tools-baseline` read the tool list from it. Every call over stdio is an error.
+
+## 12. Photos (COOK-19)
+
+Uploaded recipe photos and portraits, and copies of imported HelloFresh photos,
+are files in `PHOTO_DIR`. The database holds only `/photos/<hash>.webp` in
+`Recipe.imageUrl` or `Contributor.portraitUrl`. Any other value there is a link
+to someone else's server, and is shown as one.
+
+| Env | Meaning |
+|---|---|
+| `PHOTO_DIR` | A directory on a **mounted volume**, for example `/data/photos`. Unset, or not writable, turns photo storage off: the form offers a link only, imports keep the HelloFresh link, and the app still boots. The boot log says which: `photos: storing in ...`, `photos: disabled ...` or `photos: ERROR, disabled ...`. |
+
+**Mount the volume before setting `PHOTO_DIR`.** Without one the files are written
+inside the container and vanish the next time it is recreated.
+
+- Each photo is three WebP files: `<hash>.webp` (up to 1920 px wide),
+  `<hash>-960.webp` and `<hash>-480.webp`. The original is not kept. Metadata,
+  including where the photo was taken, is dropped.
+- **Clean-up.** Deleting a recipe, or replacing its photo or a portrait, deletes
+  the files unless another recipe or cook still shows them. A photo that was
+  uploaded for a recipe that was then never saved stays behind; it is harmless.
+- **Backup.** Files are only ever added or deleted, never changed. Take the volume
+  after the database dump, so that every photo a row names is in it. `tmp/` holds
+  half-written files and can be skipped.
+- **Recipes imported earlier** keep their HelloFresh link. Opening one in Edit and
+  saving it makes the local copy. Doing them all at once is COOK-25.
+- **Rollback.** An image older than this one shows no stored photos (it answers
+  `/photos/...` with the web page), and nothing else breaks. The files and rows
+  stay valid for the next roll forward.

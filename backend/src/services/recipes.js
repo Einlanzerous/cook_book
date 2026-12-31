@@ -7,6 +7,8 @@
  */
 import { recipeInclude, presentRecipe } from './recipeShape.js';
 import { filterWhere } from './randomRecipe.js';
+import { matchingRecipeIds } from './recipeSearch.js';
+import { noPhotoStore } from './photos.js';
 import {
   HttpError,
   normalizeSource,
@@ -94,9 +96,9 @@ export function assertWithinLimits(body) {
 }
 
 /**
- * Search. `q` matches title, description, ingredient names and tag names
- * (case-insensitive substring); the other filters are ANDed on top and are all
- * optional. With neither `q` nor any filter the answer is [] (the search box
+ * Search. `q` is free text over title, cook, source, tags, ingredient names and
+ * description (recipeSearch.js), best match first; the other filters are ANDed
+ * on top and are all optional. Without `q` the most recently changed come first. With neither `q` nor any filter the answer is [] (the search box
  * contract). `limit` defaults to, and never exceeds, the 500 REST hard cap; the
  * MCP tool passes a smaller one.
  */
@@ -120,16 +122,10 @@ export async function searchRecipes(
   }
 
   const and = [];
-  if (term) {
-    const t = term.toLowerCase();
-    and.push({
-      OR: [
-        { title: { contains: t, mode: 'insensitive' } },
-        { description: { contains: t, mode: 'insensitive' } },
-        { ingredients: { some: { name: { contains: t, mode: 'insensitive' } } } },
-        { tags: { some: { name: { contains: t, mode: 'insensitive' } } } }
-      ]
-    });
+  const ranked = term ? await matchingRecipeIds(prisma, term) : null;
+  if (ranked) {
+    if (!ranked.length) return [];
+    and.push({ id: { in: ranked } });
   }
   if (ingredientTerm) {
     and.push({ ingredients: { some: { name: { contains: ingredientTerm, mode: 'insensitive' } } } });
@@ -140,13 +136,22 @@ export async function searchRecipes(
   if (contributorId) and.push({ contributorId });
   and.push(await filterWhere(prisma, { vegetarian: Boolean(vegetarian), maxMinutes: hasMinutes ? maxMinutes : null }));
 
-  const recipes = await prisma.recipe.findMany({
-    where: { AND: and },
-    include: recipeInclude,
-    orderBy: { updatedAt: 'desc' },
-    take
-  });
-  return recipes.map(presentRecipe);
+  if (!ranked) {
+    const recipes = await prisma.recipe.findMany({
+      where: { AND: and },
+      include: recipeInclude,
+      orderBy: { updatedAt: 'desc' },
+      take
+    });
+    return recipes.map(presentRecipe);
+  }
+
+  // Rank before the limit, so a small `limit` keeps the best matches.
+  const allowed = new Set((await prisma.recipe.findMany({ where: { AND: and }, select: { id: true } })).map((r) => r.id));
+  const ids = ranked.filter((id) => allowed.has(id)).slice(0, take);
+  const rows = await prisma.recipe.findMany({ where: { id: { in: ids } }, include: recipeInclude });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.map((id) => byId.get(id)).filter(Boolean).map(presentRecipe);
 }
 
 /** One presented recipe, or null when the id is unknown. */
@@ -158,9 +163,10 @@ export async function getRecipe(prisma, id) {
 /**
  * Validate, then create. Attribution is `contributor.id` only; a contributorId
  * in `body` is ignored. All validation runs before the write, so an invalid
- * body leaves no row behind.
+ * body leaves no row behind. An imported photo is copied to `photos` last, just
+ * before the write; if the write then fails, the copy goes too.
  */
-export async function createRecipe(prisma, contributor, body) {
+export async function createRecipe(prisma, contributor, body, { photos = noPhotoStore } = {}) {
   assertWithinLimits(body);
   const tags = processTags(body.tags);
   const data = {
@@ -171,6 +177,11 @@ export async function createRecipe(prisma, contributor, body) {
     directions: { create: prepareDirections(body.directions || []) },
     tags: { connectOrCreate: tagConnect(tags || []) }
   };
-  const recipe = await prisma.recipe.create({ data, include: recipeInclude });
-  return presentRecipe(recipe);
+  data.imageUrl = await photos.localise(data.imageUrl);
+  try {
+    return presentRecipe(await prisma.recipe.create({ data, include: recipeInclude }));
+  } catch (err) {
+    if (data.imageUrl !== body.imageUrl) await photos.removeIfUnused(prisma, data.imageUrl);
+    throw err;
+  }
 }

@@ -82,6 +82,23 @@ export const importApi = {
 export const meApi = {
   get() {
     return api.get('/me')
+  },
+
+  // Your own portrait: a url from photosApi.upload, or null to remove it (COOK-19).
+  setPortrait(portraitUrl) {
+    return api.put('/me/portrait', { portraitUrl })
+  }
+}
+
+// Stored photos (COOK-19). `status` resolves to { enabled, maxBytes }; `upload`
+// sends the file itself and resolves to { url }.
+export const photosApi = {
+  status() {
+    return api.get('/photos')
+  },
+
+  upload(file) {
+    return api.post('/photos', file, { headers: { 'Content-Type': file.type } })
   }
 }
 

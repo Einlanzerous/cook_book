@@ -1,11 +1,13 @@
 <script setup>
+import { photoAttrs } from '../../lib/photo'
+
 defineProps({ recipe: { type: Object, required: true } })
 </script>
 
 <template>
   <router-link :to="`/recipe/${recipe.id}`" class="flex flex-col gap-3.5 no-underline" data-test="featured">
     <div class="photo-placeholder flex aspect-[5/4] items-center justify-center overflow-hidden rounded-sm">
-      <img v-if="recipe.imageUrl" :src="recipe.imageUrl" :alt="recipe.title" class="h-full w-full object-cover" />
+      <img v-if="recipe.imageUrl" v-bind="photoAttrs(recipe.imageUrl, '(min-width: 768px) 560px, 100vw')" :alt="recipe.title" class="h-full w-full object-cover" />
       <span v-else class="max-w-[85%] truncate bg-page px-2 py-1 font-mono text-xs text-faint">
         featured photo · {{ recipe.title.toLowerCase() }}
       </span>

@@ -10,11 +10,14 @@
  *      cross-site / same-site (requests with neither header are non-browser
  *      clients and skip this step).
  *   2. 415 if the request carries a body (Content-Length > 0 or a
- *      Transfer-Encoding header) that is not application/json.
+ *      Transfer-Encoding header) that is not application/json. POST
+ *      /api/photos takes an image instead (COOK-19); like JSON, no HTML form
+ *      can send one cross-site without a preflight.
  *   3. 401 unless the session cookie names a live session (sets req.contributor).
  *      `requireSession: false` (logout) stops after step 2.
  */
 import { loadSession } from '../auth/session.js';
+import { PHOTO_TYPES } from '../services/photos.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -36,7 +39,12 @@ export function createWriteGuard({ config, log = console.log, requireSession = t
       return res.status(403).json({ error: 'Cross-origin request refused' });
     }
 
-    if (hasBody(req) && !req.is('application/json')) {
+    // `req.path` is relative to the /api mount; originalUrl pins the whole path.
+    const isUpload = req.method === 'POST' && req.originalUrl === '/api/photos';
+    if (isUpload && hasBody(req) && !req.is(PHOTO_TYPES)) {
+      return res.status(415).json({ error: 'Photos must be JPEG, PNG, WebP or AVIF' });
+    }
+    if (!isUpload && hasBody(req) && !req.is('application/json')) {
       return res.status(415).json({ error: 'Content-Type must be application/json' });
     }
 

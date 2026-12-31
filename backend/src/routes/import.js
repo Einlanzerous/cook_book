@@ -20,7 +20,7 @@ router.post('/hellofresh', async (req, res, next) => {
     }
 
     const recipeData = await parseHelloFreshUrl(url);
-
+    const imageUrl = await req.photos.localise(recipeData.imageUrl);
 
     // Create the recipe in the database. The canonical stored value is
     // 'HelloFresh' (ruling 15); legacy 'hellofresh' rows are read
@@ -29,7 +29,7 @@ router.post('/hellofresh', async (req, res, next) => {
       data: {
         title: recipeData.title,
         description: recipeData.description,
-        imageUrl: recipeData.imageUrl,
+        imageUrl,
         servings: recipeData.servings,
         prepTime: recipeData.prepTime,
         cookTime: recipeData.cookTime,

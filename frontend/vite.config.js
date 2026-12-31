@@ -23,6 +23,11 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: true
       },
+      // Stored photos (COOK-19).
+      '/photos': {
+        target: apiTarget,
+        changeOrigin: true
+      },
       // Sign-in and sign-out live outside /api (COOK-23).
       '/auth': {
         target: apiTarget,

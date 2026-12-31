@@ -8,6 +8,7 @@
 import { Router } from 'express';
 import { AccessError } from '../auth/access.js';
 import { clearedCookie, loadSession, mintSession, pruneSessions, revokeSession, sessionCookie } from '../auth/session.js';
+import { HttpError } from '../services/recipeWrite.js';
 import { IdentityConflictError, resolveContributor } from '../services/identity.js';
 
 /** Same-origin relative path only; anything else goes to "/". */
@@ -87,6 +88,24 @@ export function createMeRouter({ config }) {
         contributor: c ? { id: c.id, name: c.name } : null,
         signInAvailable: config.ssoEnabled
       });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Your own portrait (COOK-19): a photo from POST /api/photos, or null to remove
+  // it. There is no id to pass, so nobody can change anyone else's.
+  router.put('/portrait', async (req, res, next) => {
+    try {
+      const portraitUrl = req.body?.portraitUrl;
+      if (portraitUrl !== null && !(await req.photos.has(portraitUrl))) {
+        throw new HttpError(400, 'portraitUrl must be an uploaded photo, or null');
+      }
+      const { id } = req.contributor;
+      const before = await req.prisma.contributor.findUnique({ where: { id }, select: { portraitUrl: true } });
+      await req.prisma.contributor.update({ where: { id }, data: { portraitUrl } });
+      if (before?.portraitUrl !== portraitUrl) await req.photos.removeIfUnused(req.prisma, before?.portraitUrl);
+      res.json({ portraitUrl });
     } catch (err) {
       next(err);
     }

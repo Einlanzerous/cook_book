@@ -56,7 +56,7 @@ router.get('/:id', async (req, res, next) => {
 // in the body is ignored, never trusted (see createRecipe).
 router.post('/', async (req, res, next) => {
   try {
-    res.status(201).json(await createRecipe(req.prisma, req.contributor, req.body));
+    res.status(201).json(await createRecipe(req.prisma, req.contributor, req.body, { photos: req.photos }));
   } catch (error) {
     next(error);
   }
@@ -70,6 +70,17 @@ router.put('/:id', async (req, res, next) => {
     assertWithinLimits(body);
     const tags = processTags(body.tags);
 
+    // Copying an imported photo is a download, so it happens before the
+    // transaction, and only for someone who may make this edit.
+    let photo;
+    if (body.imageUrl !== undefined) {
+      const target = await req.prisma.recipe.findUnique({ where: { id: req.params.id }, select: { id: true, contributorId: true } });
+      if (!target) throw new HttpError(404, 'Recipe not found');
+      assertCanEdit(req.contributor, target);
+      photo = await req.photos.localise(body.imageUrl);
+    }
+
+    let replacedPhoto = null;
     const recipe = await req.prisma.$transaction(async (tx) => {
       const existing = await tx.recipe.findUnique({
         where: { id: req.params.id },
@@ -79,6 +90,10 @@ router.put('/:id', async (req, res, next) => {
       assertCanEdit(req.contributor, existing);
 
       const data = scalarData(body, existing);
+      if (photo !== undefined) {
+        data.imageUrl = photo;
+        if (photo !== existing.imageUrl) replacedPhoto = existing.imageUrl;
+      }
       if (body.source !== undefined) data.source = normalizeSource(body.source);
       // Attribution is immutable: a contributorId in the body is ignored (200).
 
@@ -99,8 +114,12 @@ router.put('/:id', async (req, res, next) => {
         data,
         include: recipeInclude
       });
+    }).catch(async (err) => {
+      if (photo !== body.imageUrl) await req.photos.removeIfUnused(req.prisma, photo);
+      throw err;
     });
 
+    await req.photos.removeIfUnused(req.prisma, replacedPhoto);
     res.json(presentRecipe(recipe));
   } catch (error) {
     next(error);
@@ -114,7 +133,7 @@ router.delete('/:id', async (req, res, next) => {
     // ids are already public through GET, so this leaks nothing), then 403.
     const existing = await req.prisma.recipe.findUnique({
       where: { id: req.params.id },
-      select: { id: true, contributorId: true }
+      select: { id: true, contributorId: true, imageUrl: true }
     });
     if (!existing) throw new HttpError(404, 'Recipe not found');
     assertCanDelete(req.contributor, existing);
@@ -122,6 +141,7 @@ router.delete('/:id', async (req, res, next) => {
     await req.prisma.recipe.delete({
       where: { id: existing.id }
     });
+    await req.photos.removeIfUnused(req.prisma, existing.imageUrl);
 
     res.status(204).send();
   } catch (error) {

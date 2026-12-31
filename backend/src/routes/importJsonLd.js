@@ -15,7 +15,7 @@ router.post('/jsonld', async (req, res, next) => {
     if (typeof source !== 'string' || isBlankSource(source)) {
       throw new HttpError(400, 'source is required: say where this recipe comes from. Blank and "manual" are not accepted.');
     }
-    res.status(201).json(await createRecipe(req.prisma, req.contributor, bodyFromJsonLd(jsonld, source)));
+    res.status(201).json(await createRecipe(req.prisma, req.contributor, bodyFromJsonLd(jsonld, source), { photos: req.photos }));
   } catch (error) {
     next(error);
   }

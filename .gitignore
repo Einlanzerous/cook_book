@@ -34,3 +34,6 @@ backend/prisma/migrations/**/migration_lock.toml
 # Cache
 .cache/
 .parcel-cache/
+
+# Photos stored by a local dev server (PHOTO_DIR)
+.photos/

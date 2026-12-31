@@ -3,6 +3,7 @@
 // server (GET /api/recipes/random, docs/random-recipe.md); this component only
 // asks, shows the answer and passes the id it just showed as `exclude` so a
 // reroll or a toggle never repeats the recipe on screen.
+import { photoAttrs } from '../../lib/photo'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { recipeApi } from '../../services/api'
@@ -180,7 +181,7 @@ onBeforeUnmount(() => {
 
         <template v-else>
           <div class="relative aspect-video overflow-hidden rounded-sm" :class="{ 'opacity-60': status === 'loading' && recipe }">
-            <img v-if="recipe?.imageUrl" :src="recipe.imageUrl" :alt="recipe.title" class="h-full w-full object-cover" />
+            <img v-if="recipe?.imageUrl" v-bind="photoAttrs(recipe.imageUrl, '(min-width: 520px) 464px, 100vw')" :alt="recipe.title" class="h-full w-full object-cover" />
             <div v-else class="photo-placeholder flex h-full w-full items-center justify-center">
               <span class="bg-page px-[7px] py-[3px] font-mono text-[11px] text-faint">{{ recipe ? 'photo' : 'picking…' }}</span>
             </div>

@@ -15,6 +15,8 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { queryShapeGuard } from './middleware/readLimits.js';
 import { resolveBuildIdentity } from './buildIdentity.js';
 import { createHealthzHandler } from './health.js';
+import { createPhotosRouter } from './routes/photos.js';
+import { noPhotoStore, servePhotos } from './services/photos.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -47,7 +49,7 @@ export function createApiRegistry() {
  * `jsonParser` is injectable only so a test can prove the write guard rejects
  * a request before any body is parsed.
  */
-export function createApp({ prisma, config, verifyAccess, jsonParser = express.json(), log = console.log, mcpStatus = async () => ({ enabled: false }), migrations = null }) {
+export function createApp({ prisma, config, verifyAccess, jsonParser = express.json(), log = console.log, mcpStatus = async () => ({ enabled: false }), migrations = null, photos = noPhotoStore }) {
   const app = express();
 
   // No cors(): the SPA is same-origin, so no Access-Control-Allow-Origin is
@@ -66,9 +68,10 @@ export function createApp({ prisma, config, verifyAccess, jsonParser = express.j
   // index.html here.
   app.get('/healthz', createHealthzHandler({ prisma, migrations }));
 
-  // Make prisma available to routes and the guard.
+  // Make prisma and the photo store available to routes and the guard.
   app.use((req, res, next) => {
     req.prisma = prisma;
+    req.photos = photos;
     next();
   });
 
@@ -98,6 +101,7 @@ export function createApp({ prisma, config, verifyAccess, jsonParser = express.j
   mountApi('/import', importJsonLdRouter);
   mountApi('/contributors', contributorsRouter);
   mountApi('/me', createMeRouter({ config }));
+  mountApi('/photos', createPhotosRouter({ photos }));
   // Connect screen (COOK-15): public read, no input, reveals a boolean and tool counts.
   const mcpRouter = express.Router();
   mcpRouter.get('/status', async (req, res, next) => {
@@ -121,6 +125,9 @@ export function createApp({ prisma, config, verifyAccess, jsonParser = express.j
   app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', ...resolveBuildIdentity() });
   });
+
+  // Ahead of the SPA catch-all, which would answer a missing photo with a page.
+  app.get('/photos/:file', servePhotos(photos));
 
   // Serve frontend static files in production
   app.use(express.static(path.join(__dirname, '../public')));

@@ -1,7 +1,6 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useRecipeStore } from '../../stores/recipeStore'
 import { useMe } from '../../stores/me'
 import { signInUrl } from '../../lib/draft'
 import { appName } from '../../config'
@@ -10,7 +9,6 @@ defineEmits(['show-picker'])
 
 const route = useRoute()
 const router = useRouter()
-const store = useRecipeStore()
 const me = useMe()
 me.ensureLoaded()
 
@@ -20,21 +18,46 @@ const searchEl = ref(null)
 let debounceTimer = null
 
 const navItems = [
-  { label: 'Recipes', to: '/', match: (r) => ['home', 'recipe', 'create', 'edit'].includes(r.name) },
+  { label: 'Recipes', to: '/', match: (r) => ['home', 'search', 'recipe', 'create', 'edit'].includes(r.name) },
   { label: 'Contributors', to: '/contributors', match: (r) => ['contributors', 'contributor'].includes(r.name) },
   { label: 'Connect', to: '/connect', match: (r) => r.name === 'connect' },
 ]
 
-async function runSearch() {
+let sent = null // the query this field last put in the URL
+const onResults = () => route.path === '/search'
+
+// The results view reads ?q=, so this only moves the URL. The first search adds
+// a history entry; refining it replaces that entry, so Back leaves the search.
+function runSearch() {
   clearTimeout(debounceTimer)
   const q = searchInput.value.trim()
-  if (q && route.name !== 'home') await router.push('/')
-  if (q) {
-    store.searchRecipes(q)
-  } else {
-    store.clearSearch()
+  if (!q) {
+    if (onResults()) router.push('/')
+  } else if (!onResults()) {
+    sent = q
+    router.push({ path: '/search', query: { q } })
+  } else if (q !== route.query.q) {
+    sent = q
+    router.replace({ path: '/search', query: { q } })
   }
 }
+
+// The field follows the URL: filled on a shared link or Back, empty elsewhere.
+// Our own search arriving is not news: the first one waits for the results view
+// to download, and whatever was typed meanwhile must survive it.
+watch(
+  () => (onResults() ? String(route.query.q ?? '') : ''),
+  (q) => {
+    const own = q !== '' && q === sent
+    sent = null
+    if (own) return
+    if (searchInput.value.trim() !== q) {
+      clearTimeout(debounceTimer)
+      searchInput.value = q
+    }
+  },
+  { immediate: true }
+)
 
 function handleInput() {
   clearTimeout(debounceTimer)
@@ -43,7 +66,7 @@ function handleInput() {
 
 function clearSearch() {
   searchInput.value = ''
-  store.clearSearch()
+  runSearch()
   searchEl.value?.focus()
 }
 

@@ -5,9 +5,12 @@ import { useRoute } from 'vue-router'
 import { contributorApi } from '../services/api'
 import RecipeCard from '../components/recipe/RecipeCard.vue'
 import ContributorPortrait from '../components/contributor/ContributorPortrait.vue'
+import PortraitEditor from '../components/contributor/PortraitEditor.vue'
+import { useMe } from '../stores/me'
 import { formatSince } from '../utils/contributor'
 
 const route = useRoute()
+const me = useMe()
 const profile = ref(null)
 const loading = ref(true)
 const notFound = ref(false)
@@ -55,6 +58,7 @@ const stats = computed(() => profile.value ? [
           <div class="flex min-w-0 flex-col gap-2">
             <h1 class="font-serif text-[clamp(34px,5vw,48px)] font-normal leading-none tracking-[-0.02em]">{{ profile.name }}</h1>
             <p v-if="profile.bio" class="text-[15px] text-ink-soft">{{ profile.bio }}</p>
+            <PortraitEditor v-if="me.me?.id === profile.id" :portrait-url="profile.portraitUrl" @changed="profile.portraitUrl = $event" />
           </div>
         </div>
         <dl class="grid grid-cols-3 gap-4">

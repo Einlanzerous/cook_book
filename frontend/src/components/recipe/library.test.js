@@ -7,6 +7,8 @@ import {
   ALL, UNDER_30, buildFilters, filterRecipes, cookCount, pickFeatured, byline, metaLine
 } from '../../services/library'
 
+import { photoAttrs } from '../../lib/photo'
+
 const stubs = { 'router-link': { template: '<a><slot /></a>' } }
 const mara = { id: 'c1', name: 'Mara Okafor' }
 const theo = { id: 'c2', name: 'Theo Brandt' }
@@ -51,6 +53,14 @@ describe('filters and counts', () => {
     expect(pickFeatured(recipes).id).toBe('1')
     expect(pickFeatured([...recipes.slice(0, 2), r({ id: 'p', imageUrl: 'x.jpg' })]).id).toBe('p')
     expect(pickFeatured([])).toBeNull()
+  })
+
+  it('a stored photo offers its three widths; an outside link stays one address', () => {
+    const base = `/photos/${'a'.repeat(32)}`
+    expect(photoAttrs(`${base}.webp`, '100vw')).toEqual({
+      src: `${base}.webp`, srcset: `${base}-480.webp 480w, ${base}-960.webp 960w, ${base}.webp 1920w`, sizes: '100vw'
+    })
+    expect(photoAttrs('https://example.com/a.jpg', '100vw')).toEqual({ src: 'https://example.com/a.jpg' })
   })
 
   it('byline and meta omit what is missing', () => {
