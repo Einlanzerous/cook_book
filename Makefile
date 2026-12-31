@@ -171,8 +171,9 @@ test-frontend:
 TEST_PG_PORT      ?= 55540
 TEST_PG_CONTAINER ?= cook-book-test-pg
 test-db:
-	@docker rm -f $(TEST_PG_CONTAINER) >/dev/null 2>&1 || true
+	@docker rm -fv $(TEST_PG_CONTAINER) >/dev/null 2>&1 || true
 	@docker run -d --name $(TEST_PG_CONTAINER) \
+		--mount type=tmpfs,destination=/var/lib/postgresql/data,tmpfs-size=1g \
 		-e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=cook_book_test \
 		-p 127.0.0.1:$(TEST_PG_PORT):5432 postgres:16-alpine >/dev/null
 	@echo "waiting for postgres..."
@@ -180,11 +181,11 @@ test-db:
 		if docker exec $(TEST_PG_CONTAINER) pg_isready -U postgres -d cook_book_test >/dev/null 2>&1; then ready=1; break; fi; \
 		sleep 1; \
 	done; \
-	if [ $$ready -ne 1 ]; then echo "postgres did not become ready"; docker rm -f $(TEST_PG_CONTAINER) >/dev/null 2>&1; exit 1; fi; \
+	if [ $$ready -ne 1 ]; then echo "postgres did not become ready"; docker rm -fv $(TEST_PG_CONTAINER) >/dev/null 2>&1; exit 1; fi; \
 	sleep 1; \
 	COOK_REQUIRE_DB=1 COOK_TEST_DATABASE_URL="postgresql://postgres@127.0.0.1:$(TEST_PG_PORT)/cook_book_test" \
 		$(MAKE) test ; rc=$$? ; \
-	docker rm -f $(TEST_PG_CONTAINER) >/dev/null 2>&1 ; exit $$rc
+	docker rm -fv $(TEST_PG_CONTAINER) >/dev/null 2>&1 ; exit $$rc
 
 #---------------------------------------------------------------------------
 # Cleanup
