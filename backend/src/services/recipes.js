@@ -30,6 +30,13 @@ export const LIMITS = {
   tagLength: 100
 };
 
+/**
+ * Caps on the optional prose of create_recipe (COOK-69). REST has never capped
+ * these fields, so they are checked by the tool schema and not by
+ * assertWithinLimits: a new cap there could refuse an edit to a stored recipe.
+ */
+export const TOOL_TEXT_LIMITS = { description: 2000, notes: 5000, category: 100, cuisine: 100 };
+
 const text = (value) => (typeof value === 'string' ? value : String(value));
 
 function capString(value, label, max) {

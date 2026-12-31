@@ -19,7 +19,7 @@ import { parseIngredientString, cleanDirection } from './helloFreshParser.js';
 
 const MAX_MINUTES = 100000;
 const MAX_SERVES = 1000;
-const MAX_URL = 2000;
+export const MAX_URL = 2000;
 const MAX_DEPTH = 6;
 const MAX_NODES = 5000;
 
@@ -73,7 +73,8 @@ function servingsOf(value) {
   return undefined;
 }
 
-function httpUrl(value) {
+/** The URL text when it is an http(s) link of at most MAX_URL characters, else undefined. */
+export function httpUrl(value) {
   const raw = str(isObject(value) ? (value.url ?? value.contentUrl) : value);
   if (!raw || raw.length > MAX_URL) return undefined;
   try {

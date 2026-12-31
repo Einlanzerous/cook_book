@@ -333,6 +333,49 @@ describeDb('MCP tools against Postgres', () => {
     });
   });
 
+  describe('COOK-69: description, notes, imageUrl, category and cuisine', () => {
+    const extras = {
+      description: 'A bowl for a wet evening.', notes: '  Better the next day.  ',
+      imageUrl: 'https://img.example.com/soup.jpg', category: 'main course', cuisine: 'french'
+    };
+
+    it('stores them the way POST /api/recipes does', async () => {
+      const client = await asAnn();
+      const out = toolJson(await client.callTool({ name: 'create_recipe', arguments: valid({ title: 'Full dish', ...extras }) }));
+      const got = toolJson(await client.callTool({ name: 'get_recipe', arguments: { id: out.id } }));
+      expect(got).toMatchObject({ ...extras, notes: 'Better the next day.', category: 'Main Course', cuisine: 'French' });
+    });
+
+    it.each(['javascript:alert(1)', 'data:image/svg+xml,<svg/>', 'file:///etc/passwd', '//img.example.com/a.jpg', 'soup.jpg', ''])(
+      'refuses imageUrl %j and writes no row',
+      async (imageUrl) => {
+        const client = await asAnn();
+        const before = await prisma.recipe.count();
+        expect((await call(client, 'create_recipe', valid({ imageUrl }))).text).toMatch(/imageUrl must be a full http or https link/);
+        expect(await prisma.recipe.count()).toBe(before);
+      }
+    );
+
+    it.each([['description', 2000], ['notes', 5000], ['category', 100], ['cuisine', 100]])('caps %s at %d characters', async (key, max) => {
+      const client = await asAnn();
+      expect((await call(client, 'create_recipe', valid({ [key]: rep(max) }))).isError).toBe(false);
+      const before = await prisma.recipe.count();
+      expect((await call(client, 'create_recipe', valid({ [key]: rep(max + 1) }))).isError).toBe(true);
+      expect(await prisma.recipe.count()).toBe(before);
+    });
+
+    it('refuses an imageUrl over the link cap, and any of them beside jsonld', async () => {
+      const client = await asAnn();
+      const before = await prisma.recipe.count();
+      expect((await call(client, 'create_recipe', valid({ imageUrl: `https://img.example.com/${rep(2000)}` }))).isError).toBe(true);
+      for (const [key, value] of Object.entries(extras)) {
+        const res = await call(client, 'create_recipe', { source: 's', jsonld: promptRecipe, [key]: value });
+        expect(res.text).toMatch(new RegExp(`either jsonld or ${key}`));
+      }
+      expect(await prisma.recipe.count()).toBe(before);
+    });
+  });
+
   describe('COOK-14: create_recipe takes schema.org/Recipe JSON-LD', () => {
     it('files the prompt-shaped recipe under the caller and it reads back as the detail page needs', async () => {
       const client = await asAnn();
