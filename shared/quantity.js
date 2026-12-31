@@ -9,9 +9,12 @@
  *
  * Contract
  *  - A line's number is `ingredient.quantity` when it is a finite number,
- *    otherwise `parseAmount(ingredient.amount)`. Anything else (ranges such as
- *    "2-3", words such as "1 thumb" or "a pinch", blank) has NO number and is
- *    never scaled: its `amount` text is shown as written (`scaled: false`).
+ *    otherwise `parseAmount(ingredient.amount)`.
+ *  - A range ("2-3", "2 – 3", "2 to 3") has no single number: the write path
+ *    stores its quantity as NULL and parseAmount gives null. scaleIngredient
+ *    reads both ends from the text and scales each (COOK-56); see parseRange.
+ *  - Anything else (words such as "1 thumb" or "a pinch", blank) is never
+ *    scaled: its `amount` text is shown as written (`scaled: false`).
  *  - Scaled values are snapped for display (see formatQuantity).
  *
  * Two parse entry points exist because the two former copies disagreed on
@@ -78,6 +81,20 @@ export function parseAmount(amount) {
 /** Number stored in Ingredient.quantity for an amount string (write-path rules). */
 export function deriveQuantity(amount) {
   return parseWith(normalizeAmount, amount)
+}
+
+/**
+ * Both ends of a range amount as [low, high], or null when it is not one.
+ * The separator is a hyphen, an en dash or the word "to"; each end is anything
+ * parseAmount reads. The ends must ascend: "1-1/2" is how many people write
+ * one and a half, so a descending pair is ambiguous and is not a range.
+ */
+export function parseRange(amount) {
+  if (typeof amount !== 'string') return null
+  const ends = amount.split(/\s*[-–]\s*|\s+to\s+/i)
+  if (ends.length !== 2) return null
+  const [low, high] = ends.map(parseAmount)
+  return low !== null && high !== null && low < high ? [low, high] : null
 }
 
 /**
@@ -152,8 +169,18 @@ function inflectUnit(unit, quantity) {
 export function scaleIngredient(ingredient, multiplier = 1) {
   const raw = ingredient.amount == null ? '' : String(ingredient.amount).trim()
   const q = Number.isFinite(ingredient.quantity) ? ingredient.quantity : parseAmount(raw)
-  if (q === null || !(multiplier > 0)) {
+  const range = q === null ? parseRange(raw) : null
+  if ((q === null && !range) || !(multiplier > 0)) {
     return { amount: raw, unit: ingredient.unit ?? null, scaled: false }
+  }
+  if (range) {
+    const [low, high] = range.map((end) => formatQuantity(end * multiplier))
+    // The unit follows the upper end: ½-1 cup, 1-2 cups. Ends that snap to the same text show once.
+    return {
+      amount: low === high ? high : `${low}-${high}`,
+      unit: inflectUnit(ingredient.unit ?? null, parseAmount(high)),
+      scaled: true
+    }
   }
   const amount = formatQuantity(q * multiplier)
   // Plural/singular follows the displayed number, not the raw product.

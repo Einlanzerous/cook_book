@@ -72,6 +72,10 @@ describe('prepareIngredient precedence', () => {
     expect(prepareIngredient({ name: 'x', quantity: Infinity }).quantity).toBeNull();
     expect(prepareIngredient({ name: 'x', quantity: '2' }).quantity).toBeNull();
   });
+  it('stores a range as text with NULL quantity (it scales at display time)', () => {
+    expect(prepareIngredient({ name: 'garlic', amount: '3-4', unit: 'cloves' }))
+      .toEqual({ name: 'garlic', amount: '3-4', unit: 'cloves', quantity: null });
+  });
   it('null amount gives NULL quantity', () => {
     expect(prepareIngredient({ name: 'salt', amount: null, unit: null }))
       .toEqual({ name: 'salt', amount: null, unit: null, quantity: null });
@@ -94,8 +98,8 @@ describe('shared/quantity-fixture.json (parsed, derived, normalized, scaled)', (
     }
   });
 
-  it('flags ranges, words and thumb-style amounts as unscaled', () => {
-    for (const amount of ['2-3', 'a pinch', '1 thumb']) {
+  it('flags words and thumb-style amounts as unscaled', () => {
+    for (const amount of ['a pinch', '1 thumb']) {
       const c = fixture.cases.find((x) => x.amount === amount && x.quantity === undefined);
       expect(c.scale.every((r) => r.scaled === false && r.amount === amount)).toBe(true);
     }
