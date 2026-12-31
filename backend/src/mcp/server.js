@@ -41,7 +41,7 @@ const DESCRIPTIONS = {
     'Search the recipe library. Matches q against title, description, ingredient names and tags; the other filters narrow the result. ' +
     'With no filter at all the result is empty. Returns at most 25 summary rows (id, title, minutes, vegetarian, contributor, tags); call get_recipe for the full recipe.',
   get_recipe:
-    'Get one full recipe by id. Pass serves to scale ingredient quantities to that many servings; ingredients with no numeric quantity are returned as written and flagged scaled=false.',
+    'Get one full recipe by id. Pass serves to scale ingredient quantities to that many servings; ranges scale at both ends, and amounts with no number are returned as written and flagged scaled=false.',
   random_recipe:
     'Pick one random recipe, optionally vegetarian and/or within a time limit. exclude lists recipe ids not to repeat. Returns the recipe (null when nothing matches) and how many recipes matched.',
   list_contributors: 'List the people who add recipes, with how many recipes each has. No contact details are returned.',

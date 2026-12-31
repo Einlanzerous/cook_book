@@ -67,8 +67,13 @@ describe('scaleIngredient', () => {
 
   it('leaves unparsable amounts unscaled and as written', () => {
     expect(scaleIngredient(ing('1 thumb', null, null), 2)).toEqual({ amount: '1 thumb', unit: null, scaled: false })
-    expect(scaleIngredient(ing('2-3', 'cloves', null), 2)).toEqual({ amount: '2-3', unit: 'cloves', scaled: false })
     expect(scaleIngredient(ing('to taste', null, null), 0.5).amount).toBe('to taste')
+  })
+
+  it('scales both ends of a range, and shows them once when they snap to the same text', () => {
+    expect(scaleIngredient(ing('2-3', 'cloves', null), 2)).toEqual({ amount: '4-6', unit: 'cloves', scaled: true })
+    expect(scaleIngredient(ing('1-1.01', 'cup', null), 1)).toEqual({ amount: '1', unit: 'cup', scaled: true })
+    expect(scaleIngredient(ing('2-3', 'cloves', null), 0)).toEqual({ amount: '2-3', unit: 'cloves', scaled: false })
   })
 
   it('shows a blank amount (Salt & pepper) as blank at any serving size', () => {
