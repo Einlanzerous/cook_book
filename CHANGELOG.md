@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.8.0](https://github.com/Einlanzerous/cook_book/compare/v2.7.0...v2.8.0) (2026-12-31)
+
+
+### Features
+
+* full-text search over recipes, ingredients and cooks (COOK-16) ([#43](https://github.com/Einlanzerous/cook_book/issues/43)) ([c6ccf0e](https://github.com/Einlanzerous/cook_book/commit/c6ccf0eaec6ba2e7e35282974b1f6c4e9e844ef9))
+* **mcp:** create_recipe takes description, notes, imageUrl, category and cuisine (COOK-69) ([#41](https://github.com/Einlanzerous/cook_book/issues/41)) ([2976947](https://github.com/Einlanzerous/cook_book/commit/2976947ed4d074f62280b605bb16f58c090b9e91))
+* real photos for recipes and portraits, stored and sized by the app (COOK-19) ([#45](https://github.com/Einlanzerous/cook_book/issues/45)) ([1c8b124](https://github.com/Einlanzerous/cook_book/commit/1c8b124d766234677ac81d63bf8a6013d698a0aa))
+
+
+### Bug Fixes
+
+* scale ingredient ranges at both ends (COOK-56) ([#40](https://github.com/Einlanzerous/cook_book/issues/40)) ([61c410f](https://github.com/Einlanzerous/cook_book/commit/61c410f0a93e13465c4f239c50c8c2a456b9d59d))
+
 ## [2.7.0](https://github.com/Einlanzerous/cook_book/compare/v2.6.1...v2.7.0) (2026-11-29)
 
 
