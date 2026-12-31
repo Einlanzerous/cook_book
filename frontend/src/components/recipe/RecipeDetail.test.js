@@ -80,6 +80,13 @@ describe('RecipeDetail scaling', () => {
     expect(qtys(w)).toEqual(['¾ cup', '2', '1 thumb', '1 clove', ''])
   })
 
+  it('scales both ends of a range (COOK-56)', async () => {
+    const w = mountIt(recipe({ ingredients: [{ id: 'r', amount: '1-2', unit: 'tbsp', quantity: null, name: 'Cornstarch' }] }))
+    expect(qtys(w)).toEqual(['1-2 tbsp'])
+    await w.findAll('[aria-label="Servings"] button').find((b) => b.text() === 'Serves 4').trigger('click')
+    expect(qtys(w)).toEqual(['2-4 tbsp'])
+  })
+
   it('starts at the recipe yield and offers it as an option when not 2 or 4', async () => {
     const w = mountIt(recipe({ servings: 6 }))
     const buttons = w.findAll('[aria-label="Servings"] button')
