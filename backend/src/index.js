@@ -24,7 +24,7 @@ const mcpStatus = createMcpStatus({ getListener: () => mcp });
 // Once, after the entrypoint's `migrate deploy`, and held so /healthz can still
 // report it when the database is gone.
 const migrations = await readMigrations(prisma);
-const photos = await openPhotoStore({ dir: config.photoDir });
+const photos = await openPhotoStore({ dir: config.photoDir, publicOrigin: config.publicOrigin });
 const app = createApp({ prisma, config, verifyAccess, mcpStatus, migrations, photos });
 
 // Start server

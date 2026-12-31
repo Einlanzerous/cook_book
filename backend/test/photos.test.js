@@ -106,7 +106,7 @@ describeDb('photos over HTTP', () => {
     dir = await mkdtemp(path.join(os.tmpdir(), 'cook-photos-'));
     jpeg = await picture(1000, 750).jpeg().toBuffer();
     await openPhotoStore({ dir, log: quiet });
-    const photos = createPhotoStore({ dir, sharp, log: quiet, fetchImage: async () => jpeg });
+    const photos = createPhotoStore({ dir, sharp, log: quiet, publicOrigin: 'https://commonplace.test', fetchImage: async () => jpeg });
     const t = await createTestApp(db.prisma, { appOptions: { photos } });
     app = t.app;
     me = authed(app, await t.signIn('mara@example.com'));
@@ -171,6 +171,24 @@ describeDb('photos over HTTP', () => {
     await me.delete(`/api/recipes/${b.id}`).expect(204);
     expect(await files(dir)).toEqual([]);
     await request(app).get(url).expect(404);
+  });
+
+  it('counts a recipe that names one of our photos by its full link or by a smaller size', async () => {
+    const url = await upload();
+    const a = await add(url);
+    const full = await add(`https://commonplace.test${url}`);
+    const small = await add(`https://commonplace.test${url.replace('.webp', '-480.webp')}`);
+    expect([full.imageUrl, small.imageUrl]).toEqual([url, url]);
+    await me.delete(`/api/recipes/${a.id}`).expect(204);
+    expect(await files(dir)).toHaveLength(3);
+    const elsewhere = `https://elsewhere.test${url}`;
+    expect((await add(elsewhere)).imageUrl).toBe(elsewhere);
+  });
+
+  it('an edit that fails leaves no copied photo behind', async () => {
+    const r = await add(null);
+    await me.put(`/api/recipes/${r.id}`).send({ imageUrl: HF, servings: 'many' }).expect(500);
+    expect(await files(dir)).toEqual([]);
   });
 
   it('a refused delete keeps the photo', async () => {

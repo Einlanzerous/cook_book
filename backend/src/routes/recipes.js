@@ -114,6 +114,9 @@ router.put('/:id', async (req, res, next) => {
         data,
         include: recipeInclude
       });
+    }).catch(async (err) => {
+      if (photo !== body.imageUrl) await req.photos.removeIfUnused(req.prisma, photo);
+      throw err;
     });
 
     await req.photos.removeIfUnused(req.prisma, replacedPhoto);

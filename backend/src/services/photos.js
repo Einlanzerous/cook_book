@@ -63,7 +63,7 @@ export const noPhotoStore = {
 };
 
 /** Open PHOTO_DIR, or say why not and carry on without it. Never throws. */
-export async function openPhotoStore({ dir, log = console.log }) {
+export async function openPhotoStore({ dir, publicOrigin, log = console.log }) {
   if (!dir) {
     log('photos: disabled (PHOTO_DIR unset)');
     return noPhotoStore;
@@ -78,14 +78,14 @@ export async function openPhotoStore({ dir, log = console.log }) {
     await writeFile(probe, '');
     await unlink(probe);
     log(`photos: storing in ${dir}`);
-    return createPhotoStore({ dir: path.resolve(dir), sharp, log });
+    return createPhotoStore({ dir: path.resolve(dir), publicOrigin, sharp, log });
   } catch (err) {
     log(`photos: ERROR, disabled: cannot use PHOTO_DIR=${dir} (${err.code ?? err.message})`);
     return noPhotoStore;
   }
 }
 
-export function createPhotoStore({ dir, sharp, log = console.log, fetchImage = fetchHelloFreshImage }) {
+export function createPhotoStore({ dir, publicOrigin = '', sharp, log = console.log, fetchImage = fetchHelloFreshImage }) {
   const exists = (hash) => stat(path.join(dir, fileName(hash, WIDTHS[0]))).then(() => true, () => false);
 
   async function write(name, bytes) {
@@ -123,13 +123,25 @@ export function createPhotoStore({ dir, sharp, log = console.log, fetchImage = f
   }
 
   /**
-   * An imported HelloFresh photo becomes a local copy. Any other link is kept as
+   * One of our own photos by another address (the full link an agent is given, or
+   * a smaller size copied from a page), as the one form removeIfUnused counts.
+   * Anything else comes back as it was.
+   */
+  function canonical(url) {
+    const own = publicOrigin && url.startsWith(`${publicOrigin}/`) ? url.slice(publicOrigin.length) : url;
+    const hash = /^\/photos\/([0-9a-f]{32})(?:-960|-480)?\.webp$/.exec(own)?.[1];
+    return hash ? `/photos/${fileName(hash, WIDTHS[0])}` : url;
+  }
+
+  /**
+   * The imageUrl to store. An imported HelloFresh photo becomes a local copy. Any other link is kept as
    * written: fetching whatever address a person typed would let them make this
    * server call hosts inside the network. A failed copy keeps the link too, since
    * a recipe with a linked photo is better than a refused recipe.
    */
   async function localise(url) {
-    if (typeof url !== 'string' || !isHelloFreshUrl(url)) return url;
+    if (typeof url !== 'string') return url;
+    if (!isHelloFreshUrl(url)) return canonical(url);
     try {
       return await save(await fetchImage(url));
     } catch (err) {
