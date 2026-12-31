@@ -8,6 +8,7 @@
 import { recipeInclude, presentRecipe } from './recipeShape.js';
 import { filterWhere } from './randomRecipe.js';
 import { matchingRecipeIds } from './recipeSearch.js';
+import { noPhotoStore } from './photos.js';
 import {
   HttpError,
   normalizeSource,
@@ -162,9 +163,10 @@ export async function getRecipe(prisma, id) {
 /**
  * Validate, then create. Attribution is `contributor.id` only; a contributorId
  * in `body` is ignored. All validation runs before the write, so an invalid
- * body leaves no row behind.
+ * body leaves no row behind. An imported photo is copied to `photos` last, just
+ * before the write; if the write then fails, the copy goes too.
  */
-export async function createRecipe(prisma, contributor, body) {
+export async function createRecipe(prisma, contributor, body, { photos = noPhotoStore } = {}) {
   assertWithinLimits(body);
   const tags = processTags(body.tags);
   const data = {
@@ -175,6 +177,11 @@ export async function createRecipe(prisma, contributor, body) {
     directions: { create: prepareDirections(body.directions || []) },
     tags: { connectOrCreate: tagConnect(tags || []) }
   };
-  const recipe = await prisma.recipe.create({ data, include: recipeInclude });
-  return presentRecipe(recipe);
+  data.imageUrl = await photos.localise(data.imageUrl);
+  try {
+    return presentRecipe(await prisma.recipe.create({ data, include: recipeInclude }));
+  } catch (err) {
+    if (data.imageUrl !== body.imageUrl) await photos.removeIfUnused(prisma, data.imageUrl);
+    throw err;
+  }
 }

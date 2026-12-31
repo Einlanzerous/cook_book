@@ -133,7 +133,7 @@ dev:
 	@make -j2 dev-backend dev-frontend
 
 dev-backend:
-	@cd backend && DATABASE_URL="$(DATABASE_URL)" AUTH_MODE=dev PUBLIC_ORIGIN=http://localhost:5173 DEV_AUTH_EMAIL="$(DEV_AUTH_EMAIL)" npm run dev
+	@cd backend && DATABASE_URL="$(DATABASE_URL)" AUTH_MODE=dev PUBLIC_ORIGIN=http://localhost:5173 DEV_AUTH_EMAIL="$(DEV_AUTH_EMAIL)" PHOTO_DIR="$(CURDIR)/.photos" npm run dev
 
 dev-frontend:
 	@cd frontend && npm run dev

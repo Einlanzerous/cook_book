@@ -6,6 +6,8 @@ import { useMe } from '../../stores/me'
 import { saveDraft, loadDraft, clearDraft, isUnauthorized, signInUrl, SESSION_EXPIRED } from '../../lib/draft'
 import { splitIngredientList, looksLikeList } from '../../lib/ingredientLine'
 import { emptyForm, formFromRecipe, validateForm, buildPayload } from '../../lib/recipeForm'
+import { photosApi } from '../../services/api'
+import PhotoField from './PhotoField.vue'
 import TagInput from './TagInput.vue'
 
 // "Write it out" (and Edit). With `recipe` it edits that recipe; the PUT sends
@@ -21,6 +23,7 @@ const store = useRecipeStore()
 const me = useMe()
 
 const form = reactive(props.recipe ? formFromRecipe(props.recipe) : emptyForm())
+const photoFile = ref(null) // chosen but not sent yet
 const errors = reactive({})
 const loading = ref(false)
 const submitError = ref('')
@@ -85,6 +88,11 @@ async function handleSubmit() {
   loading.value = true
   sessionExpired.value = false
   try {
+    if (photoFile.value) {
+      // From here the form holds the stored photo, so a second try does not send it again.
+      form.imageUrl = (await photosApi.upload(photoFile.value)).data.url
+      photoFile.value = null
+    }
     const payload = buildPayload(form, props.recipe)
     if (props.recipe) {
       await store.updateRecipe(props.recipe.id, payload)
@@ -99,7 +107,8 @@ async function handleSubmit() {
     if (isUnauthorized(e)) {
       saveDraft(draftKey, { ...form })
       sessionExpired.value = true
-      submitError.value = SESSION_EXPIRED
+      // A draft is text; the browser cannot keep a chosen file across the sign-in.
+      submitError.value = photoFile.value ? `${SESSION_EXPIRED} Add the photo again after that.` : SESSION_EXPIRED
     } else {
       submitError.value = e.response?.data?.error || 'Failed to save recipe'
     }
@@ -219,14 +228,7 @@ function cancel() {
         </div>
       </div>
 
-      <!-- Photo upload is COOK-25. Until then: an image link, and an honest note. -->
-      <div class="flex flex-col gap-3 rounded border border-dashed border-rule-strong p-5">
-        <div class="flex items-baseline justify-between gap-3">
-          <span class="label !mb-0">Photo</span>
-          <span class="eyebrow">Upload coming soon</span>
-        </div>
-        <input v-model="form.imageUrl" type="url" class="input" placeholder="Paste an image link for now" aria-label="Image link" />
-      </div>
+      <PhotoField v-model:url="form.imageUrl" v-model:file="photoFile" />
     </div>
 
     <div class="flex flex-col gap-4">

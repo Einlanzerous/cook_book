@@ -6,6 +6,7 @@ import { startMcp } from './mcp/http.js';
 import { createMcpStatus } from './mcp/status.js';
 import { warnUnboundOwners } from './services/identity.js';
 import { readMigrations } from './health.js';
+import { openPhotoStore } from './services/photos.js';
 
 // Fail closed: a missing or unsafe auth configuration stops the process here,
 // before it listens. There is no mode in which writes are open.
@@ -23,7 +24,8 @@ const mcpStatus = createMcpStatus({ getListener: () => mcp });
 // Once, after the entrypoint's `migrate deploy`, and held so /healthz can still
 // report it when the database is gone.
 const migrations = await readMigrations(prisma);
-const app = createApp({ prisma, config, verifyAccess, mcpStatus, migrations });
+const photos = await openPhotoStore({ dir: config.photoDir, publicOrigin: config.publicOrigin });
+const app = createApp({ prisma, config, verifyAccess, mcpStatus, migrations, photos });
 
 // Start server
 app.listen(PORT, () => {
@@ -32,7 +34,7 @@ app.listen(PORT, () => {
 });
 
 // The MCP listener (COOK-49): its own internal port, off unless configured.
-mcp = await startMcp(config, { prisma, verifyGateway });
+mcp = await startMcp(config, { prisma, verifyGateway, photos });
 
 // Graceful shutdown
 process.on('SIGINT', async () => {

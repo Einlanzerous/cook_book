@@ -125,7 +125,8 @@ describeDb('public reads against a database', () => {
     `/api/contributors/${author.id}`,
     '/api/me',
     '/api/health',
-    '/api/mcp/status'
+    '/api/mcp/status',
+    '/api/photos'
   ];
 
   it('every public GET answers 200 with no cookie', async () => {

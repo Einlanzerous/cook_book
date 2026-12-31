@@ -6,6 +6,9 @@ import { initials, formatSince, plural } from '../utils/contributor'
 let getAllImpl, getByIdImpl
 const getById = { calls: [] }
 vi.mock('../services/api', () => ({
+  meApi: { get: vi.fn(), setPortrait: vi.fn() },
+  authApi: { logout: vi.fn() },
+  photosApi: { status: vi.fn(), upload: vi.fn() },
   contributorApi: {
     getAll: () => getAllImpl(),
     getById: (...a) => { getById.calls.push(a); return getByIdImpl(...a) },
@@ -16,11 +19,14 @@ const rejects = (err) => () => Promise.reject(Object.assign(new Error('x'), err)
 const route = { params: { id: 'c1' } }
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: () => {} }) }))
 
+import { createPinia } from 'pinia'
+import { useMe } from '../stores/me'
+import { meApi, photosApi } from '../services/api'
 import ContributorsView from './ContributorsView.vue'
 import ContributorView from './ContributorView.vue'
 
 const stubs = { 'router-link': { props: ['to'], template: '<a :href="to"><slot /></a>' } }
-const global = { stubs }
+const global = { stubs, plugins: [createPinia()] }
 
 describe('helpers', () => {
   it('initials', () => {
@@ -95,6 +101,39 @@ describe('ContributorView', () => {
     await flushPromises()
     expect(w.text()).toContain('hasn’t filed any recipes yet')
     expect(w.text()).toContain('None cited yet')
+  })
+
+  describe('your own portrait', () => {
+    const url = `/photos/${'a'.repeat(32)}.webp`
+    const open = async (meId) => {
+      const pinia = createPinia()
+      useMe(pinia).me = { id: meId, name: 'x' }
+      photosApi.status.mockResolvedValue({ data: { enabled: true, maxBytes: 1000 } })
+      getByIdImpl = resolves({ ...base, stats: { recipes: 0, sources: 0, since: base.joinedAt }, sources: [], recipes: [] })
+      const w = mount(ContributorView, { global: { stubs, plugins: [pinia] } })
+      await flushPromises()
+      return w
+    }
+
+    it('is offered on your profile and nobody else’s', async () => {
+      expect((await open('c1')).text()).toContain('Add a portrait')
+      expect((await open('c2')).find('input[type=file]').exists()).toBe(false)
+    })
+
+    it('uploads the file, saves it as the portrait and shows it', async () => {
+      photosApi.upload.mockResolvedValue({ data: { url } })
+      meApi.setPortrait.mockImplementation(async (portraitUrl) => ({ data: { portraitUrl } }))
+      const w = await open('c1')
+      const input = w.find('input[type=file]')
+      const file = new File(['x'], 'me.jpg', { type: 'image/jpeg' })
+      Object.defineProperty(input.element, 'files', { value: [file] })
+      await input.trigger('change')
+      await flushPromises()
+      expect(photosApi.upload).toHaveBeenCalledWith(file)
+      expect(meApi.setPortrait).toHaveBeenCalledWith(url)
+      expect(w.find('img').attributes('src')).toBe(url)
+      expect(w.text()).toContain('Change portrait')
+    })
   })
 
   it('shows not-found on 404', async () => {

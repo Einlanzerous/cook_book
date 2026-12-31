@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { byline, metaLine } from '../../services/library'
+import { photoAttrs } from '../../lib/photo'
 
 const props = defineProps({
   recipe: {
@@ -18,7 +19,7 @@ const by = computed(() => byline(props.recipe))
     <div class="photo-placeholder relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-sm">
       <img
         v-if="recipe.imageUrl"
-        :src="recipe.imageUrl"
+        v-bind="photoAttrs(recipe.imageUrl, '(min-width: 640px) 380px, 100vw')"
         :alt="recipe.title"
         class="h-full w-full object-cover"
         loading="lazy"
