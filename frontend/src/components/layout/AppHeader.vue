@@ -23,6 +23,7 @@ const navItems = [
   { label: 'Connect', to: '/connect', match: (r) => r.name === 'connect' },
 ]
 
+let sent = null // the query this field last put in the URL
 const onResults = () => route.path === '/search'
 
 // The results view reads ?q=, so this only moves the URL. The first search adds
@@ -33,17 +34,23 @@ function runSearch() {
   if (!q) {
     if (onResults()) router.push('/')
   } else if (!onResults()) {
+    sent = q
     router.push({ path: '/search', query: { q } })
   } else if (q !== route.query.q) {
+    sent = q
     router.replace({ path: '/search', query: { q } })
   }
 }
 
 // The field follows the URL: filled on a shared link or Back, empty elsewhere.
-// Text typed since the last search is left alone.
+// Our own search arriving is not news: the first one waits for the results view
+// to download, and whatever was typed meanwhile must survive it.
 watch(
   () => (onResults() ? String(route.query.q ?? '') : ''),
   (q) => {
+    const own = q !== '' && q === sent
+    sent = null
+    if (own) return
     if (searchInput.value.trim() !== q) {
       clearTimeout(debounceTimer)
       searchInput.value = q

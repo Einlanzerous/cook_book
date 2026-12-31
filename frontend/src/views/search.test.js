@@ -18,12 +18,12 @@ import { meApi, recipeApi } from '../services/api'
 const dish = (id, title) => ({ id, title, tags: [], totalMinutes: 30, servings: 2, sourceLabel: null, contributor: { id: 'c', name: 'Grandma Ada' } })
 
 let wrapper
-async function mountAt(path) {
+async function mountAt(path, results = SearchView) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: { template: '<p>home</p>' } },
-      { path: '/search', component: SearchView },
+      { path: '/search', component: results },
       { path: '/recipe/:id', component: { template: '<p>recipe</p>' } },
       { path: '/contributors', component: { template: '<p>cooks</p>' } },
       { path: '/connect', component: { template: '<p>connect</p>' } }
@@ -87,6 +87,19 @@ describe('search', () => {
     router.back()
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/contributors')
+  })
+
+  it('keeps what was typed while the results view was still loading, and searches it', async () => {
+    let loaded
+    const { router, field, submit } = await mountAt('/', () => new Promise((r) => { loaded = () => r(SearchView) }))
+    await submit('chicken')
+    await field.setValue('chicken thighs')
+    loaded()
+    await flushPromises()
+    expect(field.element.value).toBe('chicken thighs')
+    await vi.waitFor(() => expect(router.currentRoute.value.query.q).toBe('chicken thighs'))
+    await flushPromises()
+    expect(recipeApi.search).toHaveBeenLastCalledWith('chicken thighs')
   })
 
   it('clearing the field goes home', async () => {
