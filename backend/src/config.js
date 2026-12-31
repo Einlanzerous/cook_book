@@ -59,6 +59,8 @@ export function loadConfig(env = process.env) {
   if (mcpPort === webPort) throw new ConfigError('MCP_PORT must differ from PORT: the MCP listener is a separate internal port');
 
   const config = {
+    // Where photos are stored (COOK-19). Unset = photo storage is off.
+    photoDir: (env.PHOTO_DIR ?? '').trim() || null,
     mcpPort,
     authMode,
     publicOrigin: publicUrl.origin,

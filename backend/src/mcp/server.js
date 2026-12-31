@@ -23,6 +23,7 @@ import { HttpError, isBlankSource } from '../services/recipeWrite.js';
 import { bodyFromJsonLd, httpUrl, MAX_URL } from '../services/recipeJsonLd.js';
 import { MAX_QUERY_LENGTH, MAX_TAG_LENGTH, MAX_ID_LENGTH } from '../middleware/readLimits.js';
 import { scaleIngredient } from '../../../shared/quantity.js';
+import { noPhotoStore, isLocalPhoto } from '../services/photos.js';
 import { findBoundContributor } from './caller.js';
 
 export const SEARCH_LIMIT = 25;
@@ -166,6 +167,7 @@ export function scaleRecipe(recipe, serves) {
  * @param {Function} [deps.log]
  * @param {Function} [deps.rng]        injected in tests for random_recipe
  * @param {Function} [deps.createRecipe]  the write service (injectable for tests)
+ * @param {object} [deps.photos]       the photo store (services/photos.js)
  */
 export function createMcpServer({
   prisma,
@@ -174,9 +176,19 @@ export function createMcpServer({
   log = console.log,
   rng = Math.random,
   createRecipe: create = createRecipe,
+  photos = noPhotoStore,
   version = 'dev'
 }) {
   const server = new McpServer({ name: 'commonplace', version });
+
+  // A stored photo is a path on this site, which means nothing to an agent.
+  const fullUrl = (url) => (isLocalPhoto(url) ? `${publicOrigin}${url}` : url);
+  const withFullUrls = (recipe) =>
+    recipe && {
+      ...recipe,
+      imageUrl: fullUrl(recipe.imageUrl),
+      contributor: recipe.contributor && { ...recipe.contributor, portraitUrl: fullUrl(recipe.contributor.portraitUrl) }
+    };
 
   // One wrapper for every tool: timing, one log line, and error mapping. An
   // HttpError carries a message written for the caller; anything else is
@@ -232,7 +244,7 @@ export function createMcpServer({
   register('get_recipe', async (a) => {
     const recipe = await getRecipe(prisma, a.id);
     if (!recipe) return toolError(`No recipe with id "${a.id}".`);
-    return json(a.serves === undefined ? recipe : scaleRecipe(recipe, a.serves));
+    return json(withFullUrls(a.serves === undefined ? recipe : scaleRecipe(recipe, a.serves)));
   });
 
   register('random_recipe', async (a) => {
@@ -241,7 +253,7 @@ export function createMcpServer({
       { vegetarian: a.vegetarian === true, maxMinutes: a.maxMinutes ?? null, exclude: [...new Set(a.exclude ?? [])] },
       rng
     );
-    return json({ recipe, matches });
+    return json({ recipe: withFullUrls(recipe), matches });
   });
 
   register('list_contributors', async () => {
@@ -286,7 +298,7 @@ export function createMcpServer({
       imageUrl: httpUrl(a.imageUrl),
       ...Object.fromEntries(OPTIONAL_TEXT.map((k) => [k, a[k]]))
     };
-    const recipe = await create(prisma, contributor, body);
+    const recipe = await create(prisma, contributor, body, { photos });
     log(`mcp.create recipe=${recipe.id} contributor=${contributor.id} matched=${matched}`);
     return json({ id: recipe.id, url: `${publicOrigin}/recipe/${recipe.id}` });
   });

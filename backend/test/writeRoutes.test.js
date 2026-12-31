@@ -18,7 +18,9 @@ const EXPECTED_WRITES = [
   'POST /api/import/hellofresh',
   'POST /api/import/hellofresh/preview',
   'POST /api/import/jsonld',
+  'POST /api/photos',
   'POST /api/recipes',
+  'PUT /api/me/portrait',
   'PUT /api/recipes/:id'
 ];
 
@@ -66,8 +68,12 @@ describeDb('write gate coverage (criterion 1)', () => {
       const url = pattern.replace(':id', 'some-id');
       const bare = await request(t.app)[method.toLowerCase()](url);
       expect(bare.status, `${route} (no body)`).toBe(401);
-      const withBody = await request(t.app)[method.toLowerCase()](url).set('Content-Type', 'application/json').send({ title: 'x', url: 'https://www.hellofresh.com/x' });
-      expect(withBody.status, `${route} (json body)`).toBe(401);
+      // The one route that takes an image instead of JSON.
+      const [type, body] = route === 'POST /api/photos'
+        ? ['image/png', Buffer.from('x')]
+        : ['application/json', { title: 'x', url: 'https://www.hellofresh.com/x' }];
+      const withBody = await request(t.app)[method.toLowerCase()](url).set('Content-Type', type).send(body);
+      expect(withBody.status, `${route} (with body)`).toBe(401);
       expect(withBody.body).toEqual({ error: 'Sign in to contribute' });
     }
     expect(await db.prisma.recipe.count()).toBe(0);

@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { photoAttrs } from '../../lib/photo'
 import { initials } from '../../utils/contributor'
 
 const props = defineProps({
@@ -16,7 +17,7 @@ const label = computed(() => (props.size >= 80 ? 'portrait' : initials(props.nam
 <template>
   <img
     v-if="portraitUrl"
-    :src="portraitUrl"
+    v-bind="photoAttrs(portraitUrl, `${size}px`)"
     :alt="`Portrait of ${name}`"
     :style="style"
     class="shrink-0 rounded-full object-cover"

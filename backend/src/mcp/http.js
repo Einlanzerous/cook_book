@@ -40,6 +40,7 @@ export function createMcpApp(config, deps) {
     log = console.log,
     rng,
     createRecipe,
+    photos,
     rejectCooldownMs = REJECT_LOG_COOLDOWN_MS,
     identity = resolveBuildIdentity()
   } = deps;
@@ -113,6 +114,7 @@ export function createMcpApp(config, deps) {
       log,
       rng,
       createRecipe,
+      photos,
       version: identity.version
     });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });

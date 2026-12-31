@@ -1,4 +1,5 @@
 <script setup>
+import { photoAttrs } from '../../lib/photo'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRecipeStore } from '../../stores/recipeStore'
@@ -117,7 +118,7 @@ const stats = computed(() => {
     </header>
 
     <div class="mb-7 aspect-[21/9] overflow-hidden rounded-sm bg-rule-soft">
-      <img v-if="recipe.imageUrl" :src="recipe.imageUrl" :alt="recipe.title" class="h-full w-full object-cover" />
+      <img v-if="recipe.imageUrl" v-bind="photoAttrs(recipe.imageUrl, '(min-width: 1200px) 1136px, 100vw')" :alt="recipe.title" class="h-full w-full object-cover" />
       <div v-else class="photo-placeholder flex h-full w-full items-center justify-center">
         <span class="bg-page px-2 py-1 font-mono text-xs text-faint">no photo yet</span>
       </div>

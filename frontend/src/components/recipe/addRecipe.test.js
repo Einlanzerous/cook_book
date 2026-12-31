@@ -5,13 +5,14 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import RecipeForm from './RecipeForm.vue'
 import ImportFromLink from '../import/ImportFromLink.vue'
 import CreateRecipeView from '../../views/CreateRecipeView.vue'
-import { importApi, recipeApi, tagApi } from '../../services/api'
+import { importApi, photosApi, recipeApi, tagApi } from '../../services/api'
 import { useMe } from '../../stores/me'
 
 vi.mock('../../services/api', () => ({
   importApi: { previewHelloFresh: vi.fn() },
   recipeApi: { create: vi.fn(), update: vi.fn(), getAll: vi.fn() },
-  tagApi: { getAll: vi.fn() }
+  tagApi: { getAll: vi.fn() },
+  photosApi: { status: vi.fn(), upload: vi.fn() }
 }))
 
 const magos = { id: 'c-magos', name: 'magos' }
@@ -38,6 +39,7 @@ async function setup(component, props = {}, path = '/create') {
 beforeEach(() => {
   vi.resetAllMocks()
   tagApi.getAll.mockResolvedValue({ data: [] })
+  photosApi.status.mockResolvedValue({ data: { enabled: false, maxBytes: 0 } })
 })
 
 describe('RecipeForm', () => {
@@ -68,6 +70,85 @@ describe('RecipeForm', () => {
     })
     expect(recipeApi.create.mock.calls[0][0]).not.toHaveProperty('contributorId')
     expect(router.currentRoute.value.path).toBe('/recipe/new1')
+  })
+
+  describe('photo (COOK-19)', () => {
+    const url = `/photos/${'a'.repeat(32)}.webp`
+    const photo = (over = {}) => new File(['x'], 'soup.jpg', { type: 'image/jpeg', ...over })
+    const drop = async (w, f) => {
+      const e = new Event('drop', { bubbles: true, cancelable: true })
+      e.dataTransfer = { files: [f] }
+      w.find('[data-test="photo-field"]').element.dispatchEvent(e)
+      await flushPromises()
+    }
+    const open = async (enabled = true) => {
+      photosApi.status.mockResolvedValue({ data: { enabled, maxBytes: 1000 } })
+      const s = await setup(RecipeForm)
+      await s.wrapper.find('#title').setValue('Soup')
+      await s.wrapper.find('#source').setValue('Me')
+      await s.wrapper.find('input[aria-label="Ingredient"]').setValue('Leek')
+      await s.wrapper.find('textarea[aria-label="Step"]').setValue('Boil.')
+      return s
+    }
+    const save = async (w) => { await w.find('form').trigger('submit'); await flushPromises() }
+    beforeEach(() => {
+      URL.createObjectURL = vi.fn(() => 'blob:preview')
+      URL.revokeObjectURL = vi.fn()
+    })
+
+    it('a dropped photo is previewed at once and sent only on save', async () => {
+      photosApi.upload.mockResolvedValue({ data: { url } })
+      recipeApi.create.mockResolvedValue({ data: { id: 'n' } })
+      const { wrapper } = await open()
+      const f = photo()
+      await drop(wrapper, f)
+      expect(wrapper.find('[data-test="photo-field"] img').attributes('src')).toBe('blob:preview')
+      expect(photosApi.upload).not.toHaveBeenCalled()
+      await save(wrapper)
+      expect(photosApi.upload).toHaveBeenCalledWith(f)
+      expect(recipeApi.create.mock.calls[0][0].imageUrl).toBe(url)
+    })
+
+    it('a second try after a failed save does not send the photo again', async () => {
+      photosApi.upload.mockResolvedValue({ data: { url } })
+      recipeApi.create.mockRejectedValueOnce({ response: { status: 500 } }).mockResolvedValue({ data: { id: 'n' } })
+      const { wrapper } = await open()
+      await drop(wrapper, photo())
+      await save(wrapper)
+      await save(wrapper)
+      expect(photosApi.upload).toHaveBeenCalledTimes(1)
+      expect(recipeApi.create.mock.calls[1][0].imageUrl).toBe(url)
+    })
+
+    it('says no to other files and to photos over the limit, and a photo can be removed', async () => {
+      const { wrapper } = await open()
+      await drop(wrapper, new File(['x'], 'a.pdf', { type: 'application/pdf' }))
+      expect(wrapper.text()).toContain('Use a JPEG, PNG, WebP or AVIF photo.')
+      await drop(wrapper, new File(['x'.repeat(1001)], 'big.jpg', { type: 'image/jpeg' }))
+      expect(wrapper.text()).toContain('too large')
+      await drop(wrapper, photo())
+      await wrapper.findAll('button').find((b) => b.text() === 'Remove photo').trigger('click')
+      expect(wrapper.find('[data-test="photo-field"] img').exists()).toBe(false)
+    })
+
+    it('when the session has expired, says the photo must be added again', async () => {
+      photosApi.upload.mockRejectedValue({ response: { status: 401 } })
+      const { wrapper } = await open()
+      await drop(wrapper, photo())
+      await save(wrapper)
+      expect(wrapper.text()).toContain('Add the photo again')
+      expect(recipeApi.create).not.toHaveBeenCalled()
+      sessionStorage.clear()
+    })
+
+    it('a server that stores no photos offers the link only', async () => {
+      const { wrapper } = await open(false)
+      expect(wrapper.text()).not.toContain('Drop a photo')
+      await drop(wrapper, photo())
+      expect(wrapper.find('[data-test="photo-field"] img').exists()).toBe(false)
+      await wrapper.find('input[aria-label="Image link"]').setValue('https://example.com/a.jpg')
+      expect(wrapper.find('[data-test="photo-field"] img').attributes('src')).toBe('https://example.com/a.jpg')
+    })
   })
 
   it('pasting a list splits it into amount / unit / name rows', async () => {

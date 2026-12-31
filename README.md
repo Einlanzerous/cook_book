@@ -140,12 +140,18 @@ The app will be available at http://localhost:5173
 | POST | /api/import/hellofresh | Import from HelloFresh URL (needs a session) |
 | POST | /api/import/hellofresh/preview | Parse a HelloFresh URL without saving (needs a session) |
 | GET | /api/me | Who is signed in: `{ contributor: {id, name} \| null, signInAvailable }` |
+| PUT | /api/me/portrait | Set or clear your own portrait: `{ portraitUrl }`, an uploaded photo or `null` (needs a session) |
+| GET | /api/photos | Whether this server stores photos: `{ enabled, maxBytes }` |
+| POST | /api/photos | Upload a photo; the body is the JPEG, PNG, WebP or AVIF file itself. Answers `{ url }` (needs a session) |
+| GET | /photos/:file | A stored photo |
 | GET | /auth/sso?next= | Verify the Cloudflare Access assertion and start a session |
 | POST | /auth/logout | End the session (idempotent) |
 | GET | /healthz | Health contract: `{ status, version, sha, started_at, migrations }`; 503 with the same shape when the database does not answer |
 | GET | /api/health | Liveness and build identity; does not touch the database |
 
 Every write answers `401` without a session. Reads are public.
+
+Photos are stored in the directory `PHOTO_DIR` names; unset turns uploads off (`make dev` uses `.photos/`).
 
 Migrations, the deploy/rollback procedure and the database runbook are in [docs/runbook.md](docs/runbook.md).
 
