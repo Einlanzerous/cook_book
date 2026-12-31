@@ -16,11 +16,11 @@
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { searchRecipes, getRecipe, createRecipe, LIMITS } from '../services/recipes.js';
+import { searchRecipes, getRecipe, createRecipe, LIMITS, TOOL_TEXT_LIMITS } from '../services/recipes.js';
 import { pickRandomRecipe, MAX_EXCLUDE } from '../services/randomRecipe.js';
 import { listContributors } from '../services/contributors.js';
 import { HttpError, isBlankSource } from '../services/recipeWrite.js';
-import { bodyFromJsonLd } from '../services/recipeJsonLd.js';
+import { bodyFromJsonLd, httpUrl, MAX_URL } from '../services/recipeJsonLd.js';
 import { MAX_QUERY_LENGTH, MAX_TAG_LENGTH, MAX_ID_LENGTH } from '../middleware/readLimits.js';
 import { scaleIngredient } from '../../../shared/quantity.js';
 import { findBoundContributor } from './caller.js';
@@ -28,6 +28,7 @@ import { findBoundContributor } from './caller.js';
 export const SEARCH_LIMIT = 25;
 const MAX_MINUTES = 100000;
 const MAX_SERVES = 1000;
+const OPTIONAL_TEXT = Object.keys(TOOL_TEXT_LIMITS);
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
@@ -119,7 +120,12 @@ export const TOOL_DEFS = {
       prepTime: z.number().int().min(0).max(MAX_MINUTES).optional().describe('Minutes'),
       cookTime: z.number().int().min(0).max(MAX_MINUTES).optional().describe('Minutes'),
       servings: z.number().int().min(1).max(MAX_SERVES).optional(),
-      vegetarian: z.boolean().optional()
+      vegetarian: z.boolean().optional(),
+      description: z.string().max(TOOL_TEXT_LIMITS.description).optional().describe('Short intro'),
+      notes: z.string().max(TOOL_TEXT_LIMITS.notes).optional().describe('Tips, shown after the method'),
+      imageUrl: z.string().max(MAX_URL).optional().describe('http(s) photo link'),
+      category: z.string().max(TOOL_TEXT_LIMITS.category).optional(),
+      cuisine: z.string().max(TOOL_TEXT_LIMITS.cuisine).optional()
     },
     annotations: { title: 'Create a recipe', ...WRITE }
   }
@@ -259,11 +265,14 @@ export function createMcpServer({
     // The body is built from named arguments only: no contributorId can ride along.
     let body;
     if (a.jsonld !== undefined) {
-      const clash = ['title', 'ingredients', 'directions', 'tags', 'prepTime', 'cookTime', 'servings', 'vegetarian'].filter((k) => a[k] !== undefined);
+      const clash = ['title', 'ingredients', 'directions', 'tags', 'prepTime', 'cookTime', 'servings', 'vegetarian', ...OPTIONAL_TEXT, 'imageUrl'].filter((k) => a[k] !== undefined);
       if (clash.length) return toolError(`Pass either jsonld or ${clash.join(', ')}, not both.`);
       body = bodyFromJsonLd(a.jsonld, a.source);
     } else if (a.title === undefined) {
       return toolError('title is required unless jsonld is given.');
+    } else if (a.imageUrl !== undefined && !httpUrl(a.imageUrl)) {
+      // The web page puts this straight into an <img src>, so it gets the same check as a JSON-LD image.
+      return toolError('imageUrl must be a full http or https link.');
     } else body = {
       title: a.title,
       source: a.source,
@@ -273,7 +282,9 @@ export function createMcpServer({
       prepTime: a.prepTime,
       cookTime: a.cookTime,
       servings: a.servings,
-      vegetarian: a.vegetarian
+      vegetarian: a.vegetarian,
+      imageUrl: httpUrl(a.imageUrl),
+      ...Object.fromEntries(OPTIONAL_TEXT.map((k) => [k, a[k]]))
     };
     const recipe = await create(prisma, contributor, body);
     log(`mcp.create recipe=${recipe.id} contributor=${contributor.id} matched=${matched}`);
