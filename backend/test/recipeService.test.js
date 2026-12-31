@@ -130,6 +130,64 @@ describeDb('recipe service and search filters', () => {
       expect(await search({ q: ' ' })).toEqual([]);
     });
 
+    describe('free text (COOK-16)', () => {
+      // Order matters here, so this keeps it (the shared helper sorts).
+      const titles = async (q) => (await request(app).get('/api/search').query({ q }).expect(200)).body.map((r) => r.title);
+
+      it('finds "chicken thighs" across word forms, order and fields', async () => {
+        await make('Tray bake', { ingredients: ['Boneless chicken thigh', 'Lemon'] });
+        await make('Braised thighs', { ingredients: ['Chicken stock'] });
+        await make('Chicken pie', { ingredients: ['Chicken breast'] });
+        await make('Lentils', { ingredients: ['Red lentils'] });
+        expect((await titles('chicken thighs')).sort()).toEqual(['Braised thighs', 'Tray bake']);
+        expect((await titles('thigh CHICKEN')).sort()).toEqual(['Braised thighs', 'Tray bake']);
+      });
+
+      it('finds a cook by name, and a person named as the source', async () => {
+        const ada = await db.prisma.contributor.create({ data: { name: 'Grandma Ada' } });
+        await make('Chowder', { contributorId: ada.id });
+        await make('Stuffed peppers', { source: 'Grandma Ada\u2019s card' });
+        await make('Ramen', { source: 'Magazine' });
+        expect((await titles('Grandma Ada')).sort()).toEqual(['Chowder', 'Stuffed peppers']);
+        expect(await titles('ada chowder')).toEqual(['Chowder']);
+      });
+
+      it('finds a cook whose name is an English stop word', async () => {
+        const will = await db.prisma.contributor.create({ data: { name: 'Will' } });
+        await make('Flapjacks', { contributorId: will.id });
+        await make('Ramen');
+        expect(await titles('will')).toEqual(['Flapjacks']);
+      });
+
+      it('matches while a word is still being typed', async () => {
+        await make('Mushroom chowder');
+        await make('Ramen');
+        for (const q of ['mus', 'mushr', 'mushroom ch', 'shroom']) expect(await titles(q), q).toEqual(['Mushroom chowder']);
+      });
+
+      it('puts a title match before an ingredient match, and ranks before the limit', async () => {
+        await make('Leek tart');
+        await make('Soup', { ingredients: ['Leek'] });
+        expect(await titles('leek')).toEqual(['Leek tart', 'Soup']);
+        expect((await searchRecipes(db.prisma, { q: 'leek', limit: 1 })).map((r) => r.title)).toEqual(['Leek tart']);
+      });
+
+      it('never matches the hidden "manual" source marker', async () => {
+        await make('Ramen', { source: 'manual' });
+        expect(await titles('manual')).toEqual([]);
+      });
+
+      it('treats query operators and wildcards as text', async () => {
+        await make('Ramen');
+        for (const q of ['&', '!ramen & (', "'", ':*', '%', '_', '\\', '<->']) {
+          await request(app).get('/api/search').query({ q }).expect(200);
+        }
+        expect(await titles('%')).toEqual([]);
+        for (const q of ['(ramen)', "ramen's | !"]) expect(await titles(q), q).toEqual(['Ramen']);
+        expect(await titles('ramen | curry')).toEqual([]);
+      });
+    });
+
     it('ingredient narrows by ingredient name, alone or with q', async () => {
       const a = await make('Soup', { ingredients: ['Leek', 'Potato'] });
       const b = await make('Stew', { ingredients: ['Potato'] });

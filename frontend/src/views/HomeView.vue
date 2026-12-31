@@ -13,7 +13,6 @@ const me = useMe()
 
 const filter = ref(ALL)
 
-const isSearching = computed(() => !!store.searchQuery)
 const filters = computed(() => buildFilters(store.recipes, store.tags))
 const featured = computed(() => pickFeatured(store.recipes))
 const eyebrow = computed(
@@ -34,17 +33,9 @@ function browse() {
 
 <template>
   <div>
-    <!-- Search results (the header owns the search box) -->
-    <div v-if="isSearching" class="mb-8">
-      <h1 class="font-serif text-4xl font-normal tracking-tight text-ink">
-        Search results for "{{ store.searchQuery }}"
-      </h1>
-      <p class="mt-1 text-muted">{{ plural(store.recipes.length, 'recipe') }}</p>
-    </div>
-
     <!-- Hero + featured -->
     <section
-      v-else-if="!store.loading && !store.error && store.recipes.length"
+      v-if="!store.loading && !store.error && store.recipes.length"
       class="grid items-end grid-cols-[minmax(0,1fr)] gap-14 pb-10 pt-6 sm:pt-12 md:grid-cols-2"
     >
       <div class="flex flex-col gap-7 pb-2">
@@ -96,13 +87,10 @@ function browse() {
         </svg>
       </div>
       <h3 class="text-lg font-medium text-ink mb-1">No recipes found</h3>
-      <p v-if="store.searchQuery" class="text-muted">
-        Try adjusting your search or <button @click="store.clearSearch" class="text-fir hover:text-fir-dark">clear the search</button>.
-      </p>
-      <p v-else class="text-muted">
+      <p class="text-muted">
         {{ me.canWrite ? 'Get started by creating your first recipe.' : 'Nothing has been added to the book yet.' }}
       </p>
-      <router-link v-if="!store.searchQuery && me.canWrite" to="/create" class="btn btn-primary mt-4">
+      <router-link v-if="me.canWrite" to="/create" class="btn btn-primary mt-4">
         Create Recipe
       </router-link>
     </div>
@@ -110,7 +98,6 @@ function browse() {
     <!-- Recently added: filters + grid -->
     <section v-else id="collection" class="scroll-mt-24 pb-16">
       <div
-        v-if="!isSearching"
         class="mb-9 flex flex-wrap items-baseline justify-between gap-6 border-t border-ink pt-5"
       >
         <h2 class="font-serif text-[32px] font-normal tracking-[-0.01em] text-ink">Recently added</h2>
@@ -118,7 +105,7 @@ function browse() {
       </div>
 
       <div class="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-x-7 gap-y-12" data-test="grid">
-        <RecipeCard v-for="recipe in (isSearching ? store.recipes : shown)" :key="recipe.id" :recipe="recipe" />
+        <RecipeCard v-for="recipe in shown" :key="recipe.id" :recipe="recipe" />
       </div>
     </section>
   </div>

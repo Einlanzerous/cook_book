@@ -9,7 +9,6 @@ export const useRecipeStore = defineStore('recipe', () => {
   const loading = ref(false)
   const error = ref(null)
   const activeTag = ref(null)
-  const searchQuery = ref('')
 
   const filteredRecipes = computed(() => {
     return recipes.value
@@ -104,30 +103,6 @@ export const useRecipeStore = defineStore('recipe', () => {
     }
   }
 
-  async function searchRecipes(query) {
-    if (!query || query.trim() === '') {
-      await fetchRecipes(activeTag.value)
-      return
-    }
-
-    loading.value = true
-    error.value = null
-    searchQuery.value = query
-    try {
-      const response = await recipeApi.search(query)
-      recipes.value = response.data
-    } catch (e) {
-      error.value = e.response?.data?.error || 'Search failed'
-    } finally {
-      loading.value = false
-    }
-  }
-
-  function clearSearch() {
-    searchQuery.value = ''
-    fetchRecipes(activeTag.value)
-  }
-
   return {
     recipes,
     tags,
@@ -135,15 +110,12 @@ export const useRecipeStore = defineStore('recipe', () => {
     loading,
     error,
     activeTag,
-    searchQuery,
     filteredRecipes,
     fetchRecipes,
     fetchTags,
     fetchRecipe,
     createRecipe,
     updateRecipe,
-    deleteRecipe,
-    searchRecipes,
-    clearSearch
+    deleteRecipe
   }
 })
