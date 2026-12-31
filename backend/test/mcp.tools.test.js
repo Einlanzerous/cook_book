@@ -346,7 +346,7 @@ describeDb('MCP tools against Postgres', () => {
       expect(got).toMatchObject({ ...extras, notes: 'Better the next day.', category: 'Main Course', cuisine: 'French' });
     });
 
-    it.each(['javascript:alert(1)', 'data:image/svg+xml,<svg/>', 'file:///etc/passwd', '//img.example.com/a.jpg', 'soup.jpg', ''])(
+    it.each(['javascript:alert(1)', 'data:image/svg+xml,<svg/>', 'file:///etc/passwd', '//img.example.com/a.jpg', 'soup.jpg', 'https:img.example.com/a.jpg', 'https://', ''])(
       'refuses imageUrl %j and writes no row',
       async (imageUrl) => {
         const client = await asAnn();

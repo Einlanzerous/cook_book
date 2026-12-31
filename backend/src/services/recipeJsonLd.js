@@ -76,10 +76,11 @@ function servingsOf(value) {
 /** The URL text when it is an http(s) link of at most MAX_URL characters, else undefined. */
 export function httpUrl(value) {
   const raw = str(isObject(value) ? (value.url ?? value.contentUrl) : value);
-  if (!raw || raw.length > MAX_URL) return undefined;
+  // 'https:host/a.jpg' parses, but a browser reads it relative to our own page.
+  if (!/^https?:\/\//i.test(raw) || raw.length > MAX_URL) return undefined;
   try {
-    const u = new URL(raw);
-    return u.protocol === 'http:' || u.protocol === 'https:' ? raw : undefined;
+    new URL(raw);
+    return raw;
   } catch {
     return undefined;
   }
