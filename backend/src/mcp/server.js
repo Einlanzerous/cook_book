@@ -39,7 +39,7 @@ const toolError = (message) => ({ content: [{ type: 'text', text: message }], is
 /** The tool descriptions double as the agent-facing documentation. */
 const DESCRIPTIONS = {
   search_recipes:
-    'Search the recipe library. Matches q against title, description, ingredient names and tags; the other filters narrow the result. ' +
+    'Search the recipe library. Matches q against title, cook, source, tags, ingredients and description, best first; the other filters narrow the result. ' +
     'With no filter at all the result is empty. Returns at most 25 summary rows (id, title, minutes, vegetarian, contributor, tags); call get_recipe for the full recipe.',
   get_recipe:
     'Get one full recipe by id. Pass serves to scale ingredient quantities to that many servings; ranges scale at both ends, and amounts with no number are returned as written and flagged scaled=false.',

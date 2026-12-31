@@ -7,7 +7,7 @@ A modern recipe book web application built with Vue 3 and Express.
 - Create, edit, and delete recipes
 - Import recipes from HelloFresh URLs
 - Tag-based organization with tabbed navigation
-- Search across recipes, ingredients, and tags
+- Search across titles, ingredients, tags, cooks and sources (`/` focuses the search box)
 - Responsive TailwindUI-inspired design
 
 ## Screenshots
